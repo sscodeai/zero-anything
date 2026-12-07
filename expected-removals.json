@@ -1,0 +1,10 @@
+{
+  "removed": [
+    {
+      "surface": "downstream_http",
+      "key": "quote POST /getquote",
+      "reason": "The PHP quote service was merged into the logistics service (Rust shipping + PHP quote). The shipping->quote HTTP hop is now an in-process function call, so no request leaves the process. checkout's response, the confirmation mail and the Kafka order event are all unchanged, which is what the clients see.",
+      "replaced_by": "internal/logic.Logistics.quoteUnitPrice (in-process)"
+    }
+  ]
+}
