@@ -1,0 +1,39 @@
+# Kafka overlay for the checkout chain.
+#
+# Upstream ships Kafka only in compose.full.yaml. The checkout service reads
+# KAFKA_ADDR at startup and skips the producer entirely when it is empty, so the
+# order-events edge is silently absent from a plain compose.yaml run. Enabling it
+# here makes that edge observable and gate-able.
+#
+# KRaft needs a controller quorum even for a single broker; without
+# KAFKA_CONTROLLER_QUORUM_VOTERS the image exits immediately with
+# "If using process.roles, either controller.quorum.bootstrap.servers must
+# contain the set of bootstrap controllers or controller.quorum.voters must
+# contain a parseable set of controllers".
+services:
+  kafka:
+    image: ${IMAGE_NAME}:${DEMO_VERSION}-kafka
+    container_name: kafka
+    ports:
+      - "${KAFKA_PORT}:9092"
+    environment:
+      - KAFKA_ADVERTISED_LISTENERS=PLAINTEXT://${KAFKA_HOST}:9092
+      - KAFKA_LISTENERS=PLAINTEXT://${KAFKA_HOST}:9092,CONTROLLER://${KAFKA_HOST}:9093
+      - KAFKA_CONTROLLER_QUORUM_VOTERS=1@${KAFKA_HOST}:9093
+      - KAFKA_HEAP_OPTS=-Xmx400m -Xms400m
+      - OTEL_SERVICE_NAME=kafka
+      - OTEL_EXPORTER_OTLP_ENDPOINT=http://${OTEL_COLLECTOR_HOST}:${OTEL_COLLECTOR_PORT_HTTP}
+      - OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf
+    healthcheck:
+      test: nc -z kafka 9092
+      start_period: 10s
+      interval: 5s
+      timeout: 10s
+      retries: 10
+
+  checkout:
+    environment:
+      - KAFKA_ADDR
+    depends_on:
+      kafka:
+        condition: service_healthy
