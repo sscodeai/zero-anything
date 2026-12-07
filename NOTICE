@@ -1,0 +1,41 @@
+zero-anything
+Copyright (c) 2026 sscodeai
+
+This product includes software developed at other projects.
+
+--------------------------------------------------------------------------------
+rust-anything
+https://github.com/erkamyaman/rust-anything
+Licence: MIT
+Copyright (c) Erkam Yaman
+
+The concept this project implements — record what the original system does, replay
+every recorded case against the port, and only call it done when every case matches —
+originates in rust-anything. No rust-anything source code is vendored here.
+
+--------------------------------------------------------------------------------
+go-anything
+https://github.com/boracomet/go-anything
+Licence: MIT
+Copyright (c) the go-anything authors
+
+go-anything is a Go port of rust-anything. The observation vocabulary used here —
+canonical case format, noise normalisers (timestamps, UUIDs, key ordering), and
+two-run settling — was shaped by reading it. No go-anything source code is vendored
+here: its packages are all internal/ and therefore not importable, and it is not a
+module dependency.
+
+--------------------------------------------------------------------------------
+zeromicro/go-zero and tools/goctl
+https://github.com/zeromicro/go-zero
+Licence: MIT
+
+Used as a library and, for `goctl`, as an external CLI. The .api grammar is goctl's,
+which is why synthesised .api output is validated against it rather than defined here.
+
+--------------------------------------------------------------------------------
+open-telemetry/opentelemetry-demo
+https://github.com/open-telemetry/opentelemetry-demo
+Licence: Apache-2.0
+
+Used as the migration target in the proofs. Cloned at test time, never vendored.

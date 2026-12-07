@@ -1,0 +1,17 @@
+# Build output
+/bin/
+
+# Gate artefacts. The baseline in testdata/ is committed; these are run output.
+/out/
+/journal/
+/repro/
+
+# Inference output: regenerated on every run, reviewed before use
+/inferred.api
+/review.json
+
+# The migration target is cloned at test time, never committed
+/opentelemetry-demo/
+
+# Go
+*.test
