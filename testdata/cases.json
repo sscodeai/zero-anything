@@ -1,0 +1,93 @@
+[
+  {
+    "id": "case-single-item",
+    "user_id": "gate-user-1",
+    "cart_items": [
+      {
+        "product_id": "OLJCESPC7Z",
+        "quantity": 1
+      }
+    ],
+    "note": "One item, the minimal successful order.",
+    "place_order": {
+      "userId": "gate-user-1",
+      "userCurrency": "USD",
+      "address": {
+        "streetAddress": "1 Test Street",
+        "city": "Tokyo",
+        "state": "Tokyo",
+        "country": "Japan",
+        "zipCode": "100-0001"
+      },
+      "email": "moon@example.com",
+      "creditCard": {
+        "creditCardNumber": "4432-8015-6152-0454",
+        "creditCardCvv": 672,
+        "creditCardExpirationYear": 2039,
+        "creditCardExpirationMonth": 1
+      }
+    }
+  },
+  {
+    "id": "case-two-items",
+    "user_id": "gate-user-2",
+    "cart_items": [
+      {
+        "product_id": "OLJCESPC7Z",
+        "quantity": 2
+      }
+    ],
+    "note": "Two items, exercises the shipping quote arithmetic.",
+    "place_order": {
+      "userId": "gate-user-2",
+      "userCurrency": "USD",
+      "address": {
+        "streetAddress": "2 Test Street",
+        "city": "Osaka",
+        "state": "Osaka",
+        "country": "Japan",
+        "zipCode": "530-0001"
+      },
+      "email": "moon@example.com",
+      "creditCard": {
+        "creditCardNumber": "4432-8015-6152-0454",
+        "creditCardCvv": 672,
+        "creditCardExpirationYear": 2039,
+        "creditCardExpirationMonth": 1
+      }
+    }
+  },
+  {
+    "id": "case-mixed-basket",
+    "user_id": "gate-user-3",
+    "cart_items": [
+      {
+        "product_id": "OLJCESPC7Z",
+        "quantity": 3
+      },
+      {
+        "product_id": "66VCHSJNUP",
+        "quantity": 1
+      }
+    ],
+    "note": "Two distinct products, exercises multi-item aggregation.",
+    "place_order": {
+      "userId": "gate-user-3",
+      "userCurrency": "USD",
+      "address": {
+        "streetAddress": "3 Test Street",
+        "city": "Sapporo",
+        "state": "Hokkaido",
+        "country": "Japan",
+        "zipCode": "060-0001"
+      },
+      "email": "moon@example.com",
+      "creditCard": {
+        "creditCardNumber": "4432-8015-6152-0454",
+        "creditCardCvv": 672,
+        "creditCardExpirationYear": 2039,
+        "creditCardExpirationMonth": 1
+      }
+    }
+  }
+]
