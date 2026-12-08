@@ -1,0 +1,29 @@
+Name: checkout.rpc
+ListenOn: 0.0.0.0:5050
+Mode: pro
+
+# Downstream services. The original resolves these from environment variables;
+# go-zero keeps them in configuration, which is the point of the migration: the
+# dependency set becomes declared rather than implicit.
+Downstream:
+  Cart: cart:7070
+  ProductCatalog: product-catalog:3550
+  Currency: currency:7001
+  Payment: payment:50051
+  ShippingURL: http://shipping:50050
+  EmailURL: http://email:6060
+  KafkaBroker: kafka:9092
+  KafkaTopic: orders
+
+# Money and retry behaviour are pinned, not inherited. The gate compares call
+# multisets, so an unpinned retry or breaker would make the same order produce a
+# different number of downstream calls between runs.
+Upstreams:
+  TimeoutMs: 10000
+  MaxRetries: 0
+  Breaker: false
+
+Log:
+  Mode: console
+  Level: info
+  Stat: false
