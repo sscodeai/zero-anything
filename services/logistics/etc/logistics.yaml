@@ -1,0 +1,39 @@
+Name: logistics
+Host: 0.0.0.0
+Port: 50050
+Mode: pro
+
+# Before the repartition this work was split across two services:
+#
+#   shipping (Rust, :50050)  --HTTP POST /getquote-->  quote (PHP, :8090)
+#
+# Both now live in one go-zero service. The quote call is an in-process function
+# call, so the HTTP hop that used to cross a process boundary is gone. Everything
+# the caller can observe is unchanged: the same two HTTP endpoints, the same
+# request shapes, the same response shapes.
+#
+# Pricing is no longer a remote dependency, so it is configuration here rather
+# than a URL. That is the concrete shape of a merged boundary: a network address
+# becomes a value.
+Pricing:
+  CostPerItem: 8.99
+  # The PHP service rounded to two decimals with round(). Pinned as a named
+  # policy rather than an inline expression so a future change is visible.
+  RoundToCents: true
+
+Ship:
+  # Mirrors intlShippingSlowdown, the flagd flag the Rust service consulted.
+  # Default off, as the flag's defaultVariant is "off".
+  IntlShippingSlowdownSecs: 0
+  # Countries the Rust service treated as domestic, compared upper-cased and
+  # trimmed.
+  DomesticCountries:
+    - US
+    - USA
+    - UNITED STATES
+    - UNITED STATES OF AMERICA
+
+Log:
+  Mode: console
+  Level: info
+  Stat: false
