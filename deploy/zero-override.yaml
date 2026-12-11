@@ -1,0 +1,23 @@
+# zero-anything harness override for the payment service.
+#
+# Two problems with the published 3.1.0 image, both fixed here:
+#
+# 1. It hard-codes a NODE_OPTIONS preload of @opentelemetry/auto-instrumentations-node,
+#    which the image does not contain, so the process crash-loops with MODULE_NOT_FOUND.
+#    We gate on behaviour, not telemetry, so the preload is dropped.
+#
+# 2. payment calls OpenFeature on every Charge, and OpenFeature's Flagd provider blocks
+#    until it can reach flagd. The stock compose file forwards FLAGD_HOST/FLAGD_PORT from
+#    .env; this overlay replaces `environment` entirely, so those two must be restated or
+#    every charge hangs and times out. That failure surfaces as
+#    "Failed to connect before the deadline" from the payment service, which reads like a
+#    payment bug and is really a missing variable.
+services:
+  payment:
+    environment:
+      - NODE_OPTIONS=
+      - FLAGD_HOST
+      - FLAGD_PORT
+      - FLAGD_PROTOCOL
+      - FLAGD_OFREP_PORT
+      - PAYMENT_PORT
