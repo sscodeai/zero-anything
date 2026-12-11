@@ -1,0 +1,23 @@
+# Run the Kafka consumer, so "the message was produced" is not the whole contract.
+#
+# The producer side was already observed: every case records what checkout wrote to
+# `orders`. But a message nobody processes is a green signal — the order is published, every
+# response is identical, every edge fires, and accounting never books anything. Nothing fails,
+# because nothing looks at the consumer.
+#
+# This service is the demo's accounting consumer. Its consumer-group offset is the observable:
+# if the offset does not advance for a case's message, the message was published but not
+# applied. That is a distinct failure from "not published", and only a consumer-side signal can
+# tell them apart.
+services:
+  accounting:
+    image: ${IMAGE_NAME:-ghcr.io/open-telemetry/demo}:${DEMO_VERSION:-3.1.0}-accounting
+    container_name: accounting
+    restart: unless-stopped
+    environment:
+      - KAFKA_ADDR=${KAFKA_HOST:-kafka}:${KAFKA_PORT:-9092}
+      - KAFKA_TOPIC=${KAFKA_TOPIC:-orders}
+      - KAFKA_SECURITY_PROTOCOL=PLAINTEXT
+    depends_on:
+      kafka:
+        condition: service_healthy
