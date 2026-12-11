@@ -1,0 +1,126 @@
+# gRPC doubles: make the gRPC edges observable and mutable.
+#
+# Why: the HTTP doubles covered two edges, but checkout → cart and checkout → currency
+# are gRPC, and their ARGUMENTS were invisible. A migration that changed a gRPC
+# argument while the final response stayed identical passed the gate silently — the
+# most common defect a repartition produces.
+#
+# How: the real services are started under the names `cart-real` / `currency-real` on the
+# SAME network, and a forwarding double takes over the plain names `cart` / `currency`
+# that checkout already dials. Nothing in checkout changes, so the gate is comparing the
+# same contract it always did — it simply can see the arguments now.
+services:
+  cart-real:
+    image: ${IMAGE_NAME}:${DEMO_VERSION}-cart
+    container_name: cart-real
+    environment:
+      - CART_PORT
+      - VALKEY_ADDR
+      - OTEL_SERVICE_NAME=cart
+    networks:
+      - opentelemetry-demo
+
+  currency-real:
+    image: ${IMAGE_NAME}:${DEMO_VERSION}-currency
+    container_name: currency-real
+    environment:
+      - CURRENCY_PORT
+      - OTEL_SERVICE_NAME=currency
+    networks:
+      - opentelemetry-demo
+
+  # The real payment service, under an alias the double can forward to.
+  #
+  # NODE_OPTIONS is cleared because the 3.1.0 payment image's auto-instrumentation
+  # preload is missing and the service crash-loops with it enabled.
+  payment-real:
+    image: ${IMAGE_NAME}:${DEMO_VERSION}-payment
+    container_name: payment-real
+    environment:
+      - PAYMENT_PORT
+      - NODE_OPTIONS=
+      - FLAGD_HOST
+      - FLAGD_PORT
+      - FLAGD_PROTOCOL
+      - FLAGD_OFREP_PORT
+      - OTEL_SERVICE_NAME=payment
+    networks:
+      - opentelemetry-demo
+
+  # Journals every charge. This is where the ORDER TOTAL is observable — the checkout
+  # response, the mail body and the Kafka event all carry per-item costs and the shipping
+  # cost, but not the sum. Without this double, "forgot to multiply by quantity" is
+  # invisible to every other surface.
+  payment:
+    image: ${DOCKER_IMAGE:-curlimages/curl:latest}
+    entrypoint: ["/zero/za-double"]
+    command:
+      - "--listen=:50051"
+      - "--kind=payment"
+      - "--journal=/journal/journal.jsonl"
+      - "--mutation=${DOUBLE_PAYMENT_MUTATION:-}"
+      - "--upstream=payment-real:50051"
+    volumes:
+      - ${ZA_ROOT:-.}/bin:/zero:ro
+      - ${ZA_ROOT:-.}/journal:/journal
+    environment:
+      - DOUBLE_PAYMENT_MUTATION
+    networks:
+      - opentelemetry-demo
+    healthcheck:
+      test: ["CMD-SHELL", "nc -z 127.0.0.1 50051 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+
+  cart:
+    image: curlimages/curl:latest
+    entrypoint: ["/zero/za-double"]
+    command:
+      - "--listen=:7070"
+      - "--kind=cart"
+      - "--journal=/journal/journal.jsonl"
+      - "--mutation=${DOUBLE_CART_MUTATION:-}"
+      - "--upstream=cart-real:8080"
+    volumes:
+      - ${ZA_ROOT:-.}/bin:/zero:ro
+      - ${ZA_ROOT:-.}/journal:/journal
+    environment:
+      - DOUBLE_CART_MUTATION
+    networks:
+      - opentelemetry-demo
+    healthcheck:
+      test: ["CMD-SHELL", "nc -z 127.0.0.1 7070 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+
+  currency:
+    image: curlimages/curl:latest
+    entrypoint: ["/zero/za-double"]
+    command:
+      - "--listen=:7001"
+      - "--kind=currency"
+      - "--journal=/journal/journal.jsonl"
+      - "--mutation=${DOUBLE_CURRENCY_MUTATION:-}"
+      - "--upstream=currency-real:7001"
+    volumes:
+      - ${ZA_ROOT:-.}/bin:/zero:ro
+      - ${ZA_ROOT:-.}/journal:/journal
+    environment:
+      - DOUBLE_CURRENCY_MUTATION
+    networks:
+      - opentelemetry-demo
+    healthcheck:
+      test: ["CMD-SHELL", "nc -z 127.0.0.1 7001 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+
+networks:
+  opentelemetry-demo:
+    external: true
+    name: opentelemetry-demo
