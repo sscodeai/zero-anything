@@ -1,0 +1,165 @@
+// Code generated from recorded traffic by za-infer. DO NOT TRUST WITHOUT REVIEW.
+//
+// Every field here was observed on the wire; every comment was NOT. A generated proto is a
+// hypothesis about the contract, and code generated from a wrong hypothesis compiles fine.
+// Review the OPEN items before generating a project from this file.
+syntax = "proto3";
+
+package migrated;
+option go_package = "./pb";
+
+message PlaceOrderReq {
+  Address address = 1;  // 3/3 samples
+  CreditCard credit_card = 2;  // 3/3 samples
+  string email = 3;  // 3/3 samples
+  string user_currency = 4;  // 3/3 samples
+  string user_id = 5;  // 3/3 samples
+}
+
+message Address {
+  string city = 1;  // 3/3 samples
+  string country = 2;  // 3/3 samples
+  string state = 3;  // 3/3 samples
+  string street_address = 4;  // 3/3 samples
+  string zip_code = 5;  // 3/3 samples
+}
+
+message CreditCard {
+  int32 credit_card_cvv = 1;  // 12/12 samples [prior: name suggests a count or small integral value (creditcardcvv)]
+  int32 credit_card_expiration_month = 2;  // 12/12 samples [prior: name suggests a count or small integral value (creditcardexpirationmonth)]
+  int32 credit_card_expiration_year = 3;  // 12/12 samples [prior: name suggests a count or small integral value (creditcardexpirationyear)]
+  string credit_card_number = 4;  // 12/12 samples
+}
+
+message PlaceOrderResp {
+  Order order = 1;  // 3/3 samples
+}
+
+message Order {
+  repeated Items items = 1;  // 8/8 samples
+  string order_id = 2;  // 8/8 samples
+  ShippingAddress shipping_address = 3;  // 8/8 samples
+  ShippingCost shipping_cost = 4;  // 8/8 samples
+  string shipping_tracking_id = 5;  // 8/8 samples
+}
+
+message ShippingAddress {
+  string city = 1;  // 8/8 samples
+  string country = 2;  // 8/8 samples
+  string state = 3;  // 8/8 samples
+  string street_address = 4;  // 8/8 samples
+  string zip_code = 5;  // 8/8 samples
+}
+
+message ShippingCost {
+  string currency_code = 1;  // 8/8 samples
+  int32 nanos = 2;  // 8/8 samples [prior: name suggests a count or small integral value (nanos)]
+  int64 units = 3;  // 8/8 samples [prior: money-shaped integer part beside nanos (units)]
+}
+
+message Items {
+  optional Cost cost = 1;  // 10/25 samples
+  optional Item item = 2;  // 10/25 samples
+  optional string product_id = 3;  // 15/21 samples
+  optional int32 quantity = 4;  // 15/21 samples [prior: name suggests a count or small integral value (quantity)]
+}
+
+message Cost {
+  string currency_code = 1;  // 10/10 samples
+  int32 nanos = 2;  // 10/10 samples [prior: name suggests a count or small integral value (nanos)]
+  int64 units = 3;  // 10/10 samples [prior: money-shaped integer part beside nanos (units)]
+}
+
+message Item {
+  string product_id = 1;  // 25/25 samples
+  int32 quantity = 2;  // 25/25 samples [prior: name suggests a count or small integral value (quantity)]
+}
+
+message OteldemoCartServiceEmptyCartReq {
+  string user_id = 1;  // 19/19 samples
+}
+
+message OteldemoCartServiceEmptyCartResp {
+}
+
+message OteldemoCartServiceAddItemReq {
+  Item item = 1;  // 15/15 samples
+  string user_id = 2;  // 15/15 samples
+}
+
+message OteldemoCartServiceAddItemResp {
+}
+
+message OteldemoCartServiceGetCartReq {
+  string user_id = 1;  // 16/16 samples
+}
+
+message OteldemoCartServiceGetCartResp {
+  map<string, string> items = 1;  // 16/16 samples
+  string user_id = 2;  // 16/16 samples
+}
+
+message OteldemoCurrencyServiceConvertReq {
+  From from = 1;  // 17/17 samples
+  string to_code = 2;  // 17/17 samples
+}
+
+message From {
+  string currency_code = 1;  // 17/17 samples
+  int32 nanos = 2;  // 17/17 samples [prior: name suggests a count or small integral value (nanos)]
+  int64 units = 3;  // 17/17 samples [prior: money-shaped integer part beside nanos (units)]
+}
+
+message OteldemoCurrencyServiceConvertResp {
+  string currency_code = 1;  // 17/17 samples
+  int32 nanos = 2;  // 17/17 samples [prior: name suggests a count or small integral value (nanos)]
+  int64 units = 3;  // 17/17 samples [prior: money-shaped integer part beside nanos (units)]
+}
+
+message GetquoteReq {
+  int32 number_of_items = 1;  // 5/5 samples [prior: name suggests a count or small integral value (numberofitems)]
+}
+
+message OteldemoPaymentServiceChargeReq {
+  Amount amount = 1;  // 9/9 samples
+  CreditCard credit_card = 2;  // 9/9 samples
+}
+
+message Amount {
+  string currency_code = 1;  // 9/9 samples
+  int32 nanos = 2;  // 9/9 samples [prior: name suggests a count or small integral value (nanos)]
+  int64 units = 3;  // 9/9 samples [prior: money-shaped integer part beside nanos (units)]
+}
+
+message OteldemoPaymentServiceChargeResp {
+  string transaction_id = 1;  // 9/9 samples
+}
+
+message SendOrderConfirmationReq {
+  string email = 1;  // 5/5 samples
+  Order order = 2;  // 5/5 samples
+}
+
+message SendOrderConfirmationResp {
+  bool delivered = 1;  // 5/5 samples
+}
+
+service CartService {
+  // measured: probe: one message (a 1-message stream would look the same)
+  rpc AddItem(OteldemoCartServiceAddItemReq) returns (OteldemoCartServiceAddItemResp);
+  // measured: probe: one message (a 1-message stream would look the same)
+  rpc EmptyCart(OteldemoCartServiceEmptyCartReq) returns (OteldemoCartServiceEmptyCartResp);
+  // measured: probe: one message (a 1-message stream would look the same)
+  rpc GetCart(OteldemoCartServiceGetCartReq) returns (OteldemoCartServiceGetCartResp);
+}
+
+service CurrencyService {
+  // measured: probe: one message (a 1-message stream would look the same)
+  rpc Convert(OteldemoCurrencyServiceConvertReq) returns (OteldemoCurrencyServiceConvertResp);
+}
+
+service PaymentService {
+  // measured: probe: one message (a 1-message stream would look the same)
+  rpc Charge(OteldemoPaymentServiceChargeReq) returns (OteldemoPaymentServiceChargeResp);
+}
+
