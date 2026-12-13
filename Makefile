@@ -1,0 +1,84 @@
+# zero-anything developer entry points.
+#
+# Everything a reviewer might want to re-run is a target here, so the claim "it
+# works" is one command away from being checked.
+
+SHELL := /bin/bash
+Z := $(CURDIR)
+
+.PHONY: help build tools test vet fmt acceptance mutants repartition infer grpc state total loop hygiene clean ci
+
+help: ## show this help
+	@grep -hE '^[a-z-]+:.*##' $(MAKEFILE_LIST) | sed 's/:.*##/\t/' | column -t -s $$'\t'
+
+build: ## build every binary into bin/
+	@bash scripts/build.sh
+
+tools: ## install the external tools the proofs need (grpcurl, goctl, buf)
+	@bash scripts/install-tools.sh
+
+test: ## unit tests
+	@go test ./...
+
+vet: ## static analysis
+	@go vet ./...
+
+fmt: ## fail if anything is unformatted
+	@out=$$(gofmt -l cmd internal services 2>/dev/null); \
+	if [ -n "$$out" ]; then echo "unformatted:"; echo "$$out"; exit 1; fi; \
+	echo "gofmt clean"
+
+acceptance: ## soundness + power of the gate on the original chain
+	@bash scripts/acceptance.sh
+
+mutants: ## planted-defect run only
+	@bash scripts/run-mutants.sh
+
+repartition: ## merge two services, verify, prove the exemption is not a hole
+	@bash scripts/repartition.sh
+
+infer: ## derive a .api from the recorded traffic, then gate the result
+	@bash scripts/infer-e2e.sh
+
+grpc: ## prove gRPC edges are observable and a changed argument is caught
+	@bash scripts/grpc-edge-e2e.sh
+
+state: ## prove persisted state is observed and a lost write is caught
+	@bash scripts/state-e2e.sh
+
+total: ## prove the order total is observed and a wrong one is caught
+	@bash scripts/total-e2e.sh
+
+hygiene: ## pre-publication audit: secrets, private IPs, licence files
+	@bash scripts/hygiene.sh
+
+typebench: ## benchmark the width rules on 100+ real Google API fields (0 wrong required)
+	@bash scripts/typebench.sh
+
+numaudit: ## measure numeric-width inference against a proto descriptor (ground truth)
+	@python3 scripts/extract-numvalues.py
+	@protoc --proto_path=opentelemetry-demo/pb --descriptor_set_out=testdata/demo.desc opentelemetry-demo/pb/demo.proto
+	@go run ./cmd/za-numaudit testdata/demo.desc out/numvalues.json
+
+infer-proto: ## traffic -> inferred .proto (protoc-accepted) -> generated go-zero project
+	@bash scripts/infer-e2e.sh
+
+consumer: ## prove a published-but-unprocessed message fails the gate
+	@bash scripts/consumer-e2e.sh
+
+multi-entry: ## prove a two-entry-point case sees what a single call cannot
+	@bash scripts/multi-entry-e2e.sh
+
+scaffold: ## proto -> goctl multi-service project, filled and matched against the original
+	@bash scripts/scaffold-e2e.sh
+
+retry: ## prove the feedback path: bug -> gate red -> minimal fix -> green
+	@bash scripts/retry-e2e.sh
+
+loop: ## full migration loop from the skeleton (pi fills, gate judges)
+	@bash scripts/migrate-loop.sh 3
+
+clean: ## remove build output and gate artefacts
+	@rm -rf bin out/v-*.json journal/*.jsonl
+
+ci: fmt vet test hygiene ## what CI runs before the Docker jobs

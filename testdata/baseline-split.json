@@ -1,0 +1,77 @@
+[
+  {
+    "case_id": "case-single-item",
+    "signals": [
+      {
+        "surface": "downstream_http",
+        "key": "email POST /send_order_confirmation",
+        "value": "req={\"email\":\"moon@example.com\",\"order\":{\"items\":[{\"cost\":{\"currency_code\":\"USD\",\"nanos\":959999999,\"units\":101},\"item\":{\"product_id\":\"OLJCESPC7Z\",\"quantity\":1}}],\"order_id\":\"\\u003cUUID\\u003e\",\"shipping_address\":{\"city\":\"Tokyo\",\"country\":\"Japan\",\"state\":\"Tokyo\",\"street_address\":\"1 Test Street\",\"zip_code\":\"100-0001\"},\"shipping_cost\":{\"currency_code\":\"USD\",\"nanos\":990000000,\"units\":8},\"shipping_tracking_id\":\"\\u003cUUID\\u003e\"}} resp={\"delivered\":true}"
+      },
+      {
+        "surface": "downstream_http",
+        "key": "quote POST /getquote",
+        "value": "req={\"numberOfItems\":1} resp=8.99"
+      },
+      {
+        "surface": "kafka",
+        "key": "topic:orders",
+        "value": "fields=\u003cUUID\u003e,\u003cUUID\u003e,1 Test Street,Tokyo,Tokyo\",Japan*,100-0001*,OLJCESPC7Z"
+      },
+      {
+        "surface": "response",
+        "key": "grpc.PlaceOrder",
+        "value": "{\"order\":{\"items\":[{\"cost\":{\"currencyCode\":\"USD\",\"nanos\":959999999,\"units\":\"101\"},\"item\":{\"productId\":\"OLJCESPC7Z\",\"quantity\":1}}],\"orderId\":\"\\u003cUUID\\u003e\",\"shippingAddress\":{\"city\":\"Tokyo\",\"country\":\"Japan\",\"state\":\"Tokyo\",\"streetAddress\":\"1 Test Street\",\"zipCode\":\"100-0001\"},\"shippingCost\":{\"currencyCode\":\"USD\",\"nanos\":990000000,\"units\":\"8\"},\"shippingTrackingId\":\"\\u003cUUID\\u003e\"}}"
+      }
+    ]
+  },
+  {
+    "case_id": "case-two-items",
+    "signals": [
+      {
+        "surface": "downstream_http",
+        "key": "email POST /send_order_confirmation",
+        "value": "req={\"email\":\"moon@example.com\",\"order\":{\"items\":[{\"cost\":{\"currency_code\":\"USD\",\"nanos\":959999999,\"units\":101},\"item\":{\"product_id\":\"OLJCESPC7Z\",\"quantity\":2}}],\"order_id\":\"\\u003cUUID\\u003e\",\"shipping_address\":{\"city\":\"Osaka\",\"country\":\"Japan\",\"state\":\"Osaka\",\"street_address\":\"2 Test Street\",\"zip_code\":\"530-0001\"},\"shipping_cost\":{\"currency_code\":\"USD\",\"nanos\":980000000,\"units\":17},\"shipping_tracking_id\":\"\\u003cUUID\\u003e\"}} resp={\"delivered\":true}"
+      },
+      {
+        "surface": "downstream_http",
+        "key": "quote POST /getquote",
+        "value": "req={\"numberOfItems\":2} resp=17.98"
+      },
+      {
+        "surface": "kafka",
+        "key": "topic:orders",
+        "value": "fields=\u003cUUID\u003e,\u003cUUID\u003e,2 Test Street,Osaka,Osaka\",Japan*,530-0001*,OLJCESPC7Z"
+      },
+      {
+        "surface": "response",
+        "key": "grpc.PlaceOrder",
+        "value": "{\"order\":{\"items\":[{\"cost\":{\"currencyCode\":\"USD\",\"nanos\":959999999,\"units\":\"101\"},\"item\":{\"productId\":\"OLJCESPC7Z\",\"quantity\":2}}],\"orderId\":\"\\u003cUUID\\u003e\",\"shippingAddress\":{\"city\":\"Osaka\",\"country\":\"Japan\",\"state\":\"Osaka\",\"streetAddress\":\"2 Test Street\",\"zipCode\":\"530-0001\"},\"shippingCost\":{\"currencyCode\":\"USD\",\"nanos\":980000000,\"units\":\"17\"},\"shippingTrackingId\":\"\\u003cUUID\\u003e\"}}"
+      }
+    ]
+  },
+  {
+    "case_id": "case-mixed-basket",
+    "signals": [
+      {
+        "surface": "downstream_http",
+        "key": "email POST /send_order_confirmation",
+        "value": "req={\"email\":\"moon@example.com\",\"order\":{\"items\":[{\"cost\":{\"currency_code\":\"USD\",\"nanos\":959999999,\"units\":101},\"item\":{\"product_id\":\"OLJCESPC7Z\",\"quantity\":3}},{\"cost\":{\"currency_code\":\"USD\",\"nanos\":949999999,\"units\":349},\"item\":{\"product_id\":\"66VCHSJNUP\",\"quantity\":1}}],\"order_id\":\"\\u003cUUID\\u003e\",\"shipping_address\":{\"city\":\"Sapporo\",\"country\":\"Japan\",\"state\":\"Hokkaido\",\"street_address\":\"3 Test Street\",\"zip_code\":\"060-0001\"},\"shipping_cost\":{\"currency_code\":\"USD\",\"nanos\":960000000,\"units\":35},\"shipping_tracking_id\":\"\\u003cUUID\\u003e\"}} resp={\"delivered\":true}"
+      },
+      {
+        "surface": "downstream_http",
+        "key": "quote POST /getquote",
+        "value": "req={\"numberOfItems\":4} resp=35.96"
+      },
+      {
+        "surface": "kafka",
+        "key": "topic:orders",
+        "value": "fields=\u003cUUID\u003e,\u003cUUID\u003e,3 Test Street,Sapporo,Hokkaido\",Japan*,060-0001*,OLJCESPC7Z,66VCHSJNUP"
+      },
+      {
+        "surface": "response",
+        "key": "grpc.PlaceOrder",
+        "value": "{\"order\":{\"items\":[{\"cost\":{\"currencyCode\":\"USD\",\"nanos\":959999999,\"units\":\"101\"},\"item\":{\"productId\":\"OLJCESPC7Z\",\"quantity\":3}},{\"cost\":{\"currencyCode\":\"USD\",\"nanos\":949999999,\"units\":\"349\"},\"item\":{\"productId\":\"66VCHSJNUP\",\"quantity\":1}}],\"orderId\":\"\\u003cUUID\\u003e\",\"shippingAddress\":{\"city\":\"Sapporo\",\"country\":\"Japan\",\"state\":\"Hokkaido\",\"streetAddress\":\"3 Test Street\",\"zipCode\":\"060-0001\"},\"shippingCost\":{\"currencyCode\":\"USD\",\"nanos\":960000000,\"units\":\"35\"},\"shippingTrackingId\":\"\\u003cUUID\\u003e\"}}"
+      }
+    ]
+  }
+]

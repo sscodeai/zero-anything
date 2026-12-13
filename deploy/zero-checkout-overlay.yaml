@@ -1,0 +1,29 @@
+# Swap the original Go checkout service for the go-zero rewrite.
+#
+# The rewrite serves the same oteldemo.CheckoutService on the same port and
+# talks to the same downstreams, so nothing else in the chain changes. That is
+# the point: the gate compares the system's external behaviour and must not be
+# able to tell which implementation is behind the port.
+services:
+  checkout:
+    image: curlimages/curl:latest
+    entrypoint: ["/zero/checkout"]
+    command: ["-f", "/zero/etc/checkout.yaml"]
+    volumes:
+      - ${ZA_ROOT:-.}/bin/checkout:/zero/checkout:ro
+      - ${ZA_ROOT:-.}/bin/checkout.yaml:/zero/etc/checkout.yaml:ro
+    expose:
+      - "5050"
+    networks:
+      - opentelemetry-demo
+    healthcheck:
+      test: ["CMD-SHELL", "nc -z 127.0.0.1 5050 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+
+networks:
+  opentelemetry-demo:
+    external: true
+    name: opentelemetry-demo

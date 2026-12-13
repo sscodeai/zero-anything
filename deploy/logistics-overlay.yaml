@@ -1,0 +1,39 @@
+# Repartition: replace shipping (Rust) AND quote (PHP) with one go-zero service.
+#
+#   Before:  checkout --HTTP--> shipping --HTTP--> quote   (2 services, 2 hops)
+#   After:   checkout --HTTP--> logistics                  (1 service, 1 hop)
+#
+# The merge is only allowed if nothing outside can tell. The gate watches the
+# checkout response, the mail edge and the Kafka message; all three must be
+# unchanged.
+#
+# Why this is the case a black-box gate exists for: the shipping->quote HTTP hop
+# was observed indirectly (through the quote double's journal) and now does not
+# exist. A gate that compared per-service calls would call that a regression. A
+# gate that compares what the SYSTEM does to its clients sees no change, and is
+# right.
+services:
+  # The merged service takes over shipping's name and port, because that is who
+  # checkout calls.
+  shipping:
+    image: curlimages/curl:latest
+    entrypoint: ["/zero/logistics"]
+    command: ["-f", "/zero/etc/logistics.yaml"]
+    volumes:
+      - ${ZA_ROOT:-.}/bin/logistics:/zero/logistics:ro
+      - ${ZA_ROOT:-.}/bin/logistics.yaml:/zero/etc/logistics.yaml:ro
+    expose:
+      - "50050"
+    networks:
+      - opentelemetry-demo
+    healthcheck:
+      test: ["CMD-SHELL", "nc -z 127.0.0.1 50050 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+
+networks:
+  opentelemetry-demo:
+    external: true
+    name: opentelemetry-demo

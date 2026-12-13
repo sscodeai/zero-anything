@@ -1,0 +1,120 @@
+{
+  "name": "astronomy-shop-checkout",
+  "services": {
+    "checkout": {
+      "container": "checkout",
+      "port": "5050/tcp",
+      "proto": "opentelemetry-demo/pb",
+      "import_path": "demo.proto"
+    },
+    "cart": {
+      "container": "cart",
+      "port": "7070/tcp",
+      "proto": "opentelemetry-demo/pb",
+      "import_path": "demo.proto"
+    },
+    "currency": {
+      "container": "currency",
+      "port": "7001/tcp",
+      "proto": "opentelemetry-demo/pb",
+      "import_path": "demo.proto"
+    },
+    "shipping": {
+      "container": "shipping",
+      "port": "50050/tcp"
+    },
+    "email": {
+      "container": "email",
+      "port": "6060/tcp"
+    },
+    "quote": {
+      "container": "quote",
+      "port": "8090/tcp"
+    },
+    "payment": {
+      "container": "payment",
+      "port": "50051/tcp",
+      "proto": "opentelemetry-demo/pb",
+      "import_path": "demo.proto"
+    }
+  },
+  "entry_points": [
+    {
+      "name": "place-order",
+      "service": "checkout",
+      "method": "oteldemo.CheckoutService/PlaceOrder",
+      "transport": "grpc"
+    },
+    {
+      "name": "get-cart",
+      "service": "cart",
+      "method": "oteldemo.CartService/GetCart",
+      "transport": "grpc"
+    }
+  ],
+  "edges": [
+    {
+      "from": "checkout",
+      "to": "email",
+      "transport": "http",
+      "surface": "downstream_http",
+      "key": "email POST /send_order_confirmation"
+    },
+    {
+      "from": "shipping",
+      "to": "quote",
+      "transport": "http",
+      "surface": "downstream_http",
+      "key": "quote POST /getquote"
+    },
+    {
+      "from": "checkout",
+      "to": "cart",
+      "transport": "grpc",
+      "surface": "downstream_http",
+      "key": "cart GRPC oteldemo.CartService/GetCart"
+    },
+    {
+      "from": "checkout",
+      "to": "currency",
+      "transport": "grpc",
+      "surface": "downstream_http",
+      "key": "currency GRPC oteldemo.CurrencyService/Convert"
+    },
+    {
+      "from": "checkout",
+      "to": "payment",
+      "transport": "grpc",
+      "surface": "downstream_http",
+      "key": "payment GRPC oteldemo.PaymentService/Charge"
+    }
+  ],
+  "journal": "journal/journal.jsonl",
+  "kafka": [
+    {
+      "name": "orders",
+      "container": "kafka",
+      "topic": "orders"
+    }
+  ],
+  "state": [
+    {
+      "name": "cart-after-order",
+      "kind": "redis",
+      "container": "valkey-cart",
+      "command": [
+        "HGETALL",
+        "{{user}}"
+      ]
+    }
+  ],
+  "consumers": [
+    {
+      "name": "accounting-orders",
+      "group": "accounting",
+      "topic": "orders",
+      "container": "kafka",
+      "bootstrap": "kafka:9092"
+    }
+  ]
+}

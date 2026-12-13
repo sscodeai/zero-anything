@@ -1,0 +1,57 @@
+# Replace the two plain-HTTP leaves with logging doubles.
+#
+# The gate needs to see (and be able to mutate) the outbound HTTP edges. Because
+# both leaves speak ordinary JSON over HTTP, the doubles serve the real contract,
+# journal every request with its reply, and accept a mutation flag.
+#
+# shipping calls quote at http://quote:8090/getquote, so the quote double keeps the
+# service name `quote` and container port 8090.
+# checkout calls email at http://email:6060/send_order_confirmation, so the mail
+# double keeps the service name `email` and container port 6060.
+#
+# Both healthchecks are OVERRIDDEN. The upstream email service ships a Ruby TCP
+# probe, and inheriting it here left the double reporting "starting" forever while
+# serving requests correctly — a container that looks broken and is not. A TCP probe
+# against the port the double actually listens on is the honest check.
+services:
+  quote:
+    image: curlimages/curl:latest
+    # The double is a host-built static binary bind-mounted in, so mutations do not
+    # require a rebuild between gate runs.
+    entrypoint: ["/zero/za-double"]
+    command:
+      - "--listen=:8090"
+      - "--kind=quote"
+      - "--journal=/journal/journal.jsonl"
+      - "--mutation=${DOUBLE_QUOTE_MUTATION:-}"
+    volumes:
+      - ${ZA_ROOT:-.}/bin:/zero:ro
+      - ${ZA_ROOT:-.}/journal:/journal
+    environment:
+      - DOUBLE_QUOTE_MUTATION
+    healthcheck:
+      test: ["CMD-SHELL", "nc -z 127.0.0.1 8090 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+
+  email:
+    image: curlimages/curl:latest
+    entrypoint: ["/zero/za-double"]
+    command:
+      - "--listen=:6060"
+      - "--kind=email"
+      - "--journal=/journal/journal.jsonl"
+      - "--mutation=${DOUBLE_MAIL_MUTATION:-}"
+    volumes:
+      - ${ZA_ROOT:-.}/bin:/zero:ro
+      - ${ZA_ROOT:-.}/journal:/journal
+    environment:
+      - DOUBLE_MAIL_MUTATION
+    healthcheck:
+      test: ["CMD-SHELL", "nc -z 127.0.0.1 6060 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
