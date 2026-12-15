@@ -15,3 +15,8 @@
 
 # Go
 *.test
+
+# Upstream agent skills fetched by scripts/skills-sync.sh.
+# The pin lives in docs/standards/skills.lock; project overrides under
+# .agents/skills/zero-anything-go/ are tracked.
+/.agents/skills/golang-*/
