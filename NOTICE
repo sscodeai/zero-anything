@@ -39,3 +39,22 @@ https://github.com/open-telemetry/opentelemetry-demo
 Licence: Apache-2.0
 
 Used as the migration target in the proofs. Cloned at test time, never vendored.
+
+--------------------------------------------------------------------------------
+samber/cc-skills-golang
+https://github.com/samber/cc-skills-golang
+Licence: MIT
+Copyright (c) 2026 Samuel Berthe
+
+Agent skills in .agents/skills/golang-* are fetched from a pinned upstream revision
+by scripts/skills-sync.sh and are not edited here. Project-specific overrides live
+in .agents/skills/zero-anything-go/. The pinned revisions are recorded in
+docs/standards/skills.lock.
+
+--------------------------------------------------------------------------------
+openshift/hypershift - effective-go skill
+https://github.com/openshift/hypershift/blob/main/.claude/skills/effective-go/SKILL.md
+Licence: Apache-2.0
+
+The Go baseline in AGENTS.md is distilled from the effective-go skill, which applies
+the conventions at https://go.dev/doc/effective_go. No Hypershift source code is used.
