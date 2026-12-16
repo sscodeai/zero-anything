@@ -15,8 +15,6 @@ package gate
 
 import (
 	"bytes"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -104,12 +102,6 @@ func isNoiseField(k string) bool {
 		}
 	}
 	return false
-}
-
-// fingerprint is a stable short hash of a payload.
-func fingerprint(s string) string {
-	sum := sha256.Sum256([]byte(s))
-	return hex.EncodeToString(sum[:8])
 }
 
 // Diff compares a baseline against a candidate and returns one line per

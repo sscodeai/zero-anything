@@ -68,12 +68,8 @@ type Group struct {
 // So spelling conflicts group by the DETECTED CONVENTION PAIR, and every other kind
 // groups by (kind, evidence). The answer then applies to the whole class.
 func groupDecisions(decisions []Decision) []Group {
-	type key struct {
-		kind DecisionKind
-		ev   string
-	}
-	buckets := map[key]*Group{}
-	var order []key
+	buckets := map[string]*Group{}
+	var order []string
 
 	for _, d := range decisions {
 		k := groupKey(d)
@@ -112,24 +108,15 @@ func groupDecisions(decisions []Decision) []Group {
 }
 
 // groupKey decides what makes two decisions the same question.
-func groupKey(d Decision) struct {
-	kind DecisionKind
-	ev   string
-} {
-	k := struct {
-		kind DecisionKind
-		ev   string
-	}{kind: d.Kind}
+func groupKey(d Decision) string {
 	if d.Kind == KindSpellingConflict && len(d.Evidence) == 2 {
 		// Group by the CONVENTION PAIR, e.g. (camelCase, snake_case), not by the
 		// literal field names. Every such conflict has the same answer.
-		k.ev = conventionPair(d.Evidence[0], d.Evidence[1])
-		return k
+		return string(d.Kind) + "\x00" + conventionPair(d.Evidence[0], d.Evidence[1])
 	}
 	ev := append([]string(nil), d.Evidence...)
 	sort.Strings(ev)
-	k.ev = strings.Join(ev, "\x00")
-	return k
+	return string(d.Kind) + "\x00" + strings.Join(ev, "\x00")
 }
 
 // conventionPair names the casing convention of each spelling, in a canonical order.
@@ -278,13 +265,4 @@ func observedKinds(res *Result, owner, field string) []string {
 		}
 	}
 	return nil
-}
-
-func contains(ss []string, s string) bool {
-	for _, x := range ss {
-		if x == s {
-			return true
-		}
-	}
-	return false
 }
