@@ -1,0 +1,5 @@
+# Pinned upstream revisions for agent skills and the Go baseline.
+# Fields: name repo revision [path]
+# Update deliberately, then run scripts/skills-sync.sh.
+samber/cc-skills-golang https://github.com/samber/cc-skills-golang.git 545e9d9aaf00df6a5ac8ff6c7bb3f977a6621bbf
+openshift/hypershift-effective-go https://github.com/openshift/hypershift.git 0632e55acf84d2ffd6065929f5f44d573cb08735 .claude/skills/effective-go/SKILL.md

@@ -1,0 +1,52 @@
+version: "2"
+
+run:
+  timeout: 5m
+  tests: true
+
+linters:
+  default: none
+  enable:
+    - bodyclose
+    - errcheck
+    - errorlint
+    - gosec
+    - govet
+    - ineffassign
+    - misspell
+    - nilerr
+    - noctx
+    - staticcheck
+    - unused
+  settings:
+    errcheck:
+      check-type-assertions: false
+    gosec:
+      excludes:
+        # This CLI runs docker, grpcurl, and protoc with paths and arguments from
+        # its own config or flags; those are intentional, not untrusted input.
+        - G204
+        # Inputs are repository fixtures and paths passed by the operator.
+        - G304
+        # Taint-analysis equivalents of G204/G304 for the same CLI inputs.
+        - G702
+        - G703
+        # Artifacts and journal records are written for other local processes
+        # and the operator to read, so 0644 files and 0755 directories are required.
+        - G301
+        - G302
+        - G306
+  exclusions:
+    generated: lax
+    paths:
+      - ^services/checkout/gen/
+      - \.pb\.go$
+
+formatters:
+  enable:
+    - gofmt
+  exclusions:
+    generated: lax
+    paths:
+      - ^services/checkout/gen/
+      - \.pb\.go$

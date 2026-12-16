@@ -1,14 +1,13 @@
 package h2probe
 
 import (
+	"context"
 	"encoding/binary"
 	"io"
 	"net"
 	"net/http"
 	"testing"
-
-	"golang.org/x/net/http2"
-	"golang.org/x/net/http2/h2c"
+	"time"
 )
 
 // startTestServer runs a real h2c server whose response framing is controlled per path:
@@ -22,7 +21,8 @@ import (
 func startTestServer(t *testing.T) (*http.Server, string, func()) {
 	t.Helper()
 
-	lis, err := net.Listen("tcp", "127.0.0.1:0")
+	var lc net.ListenConfig
+	lis, err := lc.Listen(context.Background(), "tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatalf("listen: %v", err)
 	}
@@ -42,7 +42,7 @@ func startTestServer(t *testing.T) (*http.Server, string, func()) {
 		for i := 0; i < n; i++ {
 			msg := []byte{0x08, byte(i)}
 			frame := make([]byte, 5+len(msg))
-			binary.BigEndian.PutUint32(frame[1:5], uint32(len(msg)))
+			binary.BigEndian.PutUint32(frame[1:5], uint32(len(msg))) //nolint:gosec // test payload fits in four bytes
 			copy(frame[5:], msg)
 			if _, err := w.Write(frame); err != nil {
 				return
@@ -54,7 +54,13 @@ func startTestServer(t *testing.T) (*http.Server, string, func()) {
 		w.Header().Set("Grpc-Status", "0")
 	})
 
-	srv := &http.Server{Handler: h2c.NewHandler(h, &http2.Server{})}
+	protocols := new(http.Protocols)
+	protocols.SetUnencryptedHTTP2(true)
+	srv := &http.Server{
+		Handler:           h,
+		Protocols:         protocols,
+		ReadHeaderTimeout: 5 * time.Second,
+	}
 	go func() { _ = srv.Serve(lis) }()
 
 	return srv, lis.Addr().String(), func() { _ = srv.Close() }

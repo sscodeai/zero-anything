@@ -1,6 +1,7 @@
 package gate
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"os/exec"
@@ -68,7 +69,7 @@ func consumerOffset(topo *Topology, c Consumer) (string, error) {
 		}
 	}
 	full := append([]string{"exec", c.Container}, args...)
-	out, err := exec.Command("docker", full...).CombinedOutput()
+	out, err := exec.CommandContext(context.Background(), "docker", full...).CombinedOutput()
 	text := string(out)
 	if err != nil && !strings.Contains(text, "CURRENT-OFFSET") {
 		return "", fmt.Errorf("query group %s: %w: %s", c.Group, err, firstLines(text, 3))

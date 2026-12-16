@@ -37,7 +37,7 @@ func NewKafkaProducer(broker, topic string) *KafkaProducer {
 
 	producer, err := sarama.NewAsyncProducer([]string{broker}, cfg)
 	if err != nil {
-		os.Stderr.WriteString("kafka producer unavailable: " + err.Error() + "\n")
+		_, _ = os.Stderr.WriteString("kafka producer unavailable: " + err.Error() + "\n")
 		return nil
 	}
 	return &KafkaProducer{producer: producer, topic: topic}

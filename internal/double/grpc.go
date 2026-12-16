@@ -175,7 +175,8 @@ func (d *PaymentDouble) Charge(ctx context.Context, req *pb.ChargeRequest) (*pb.
 // ServeGRPC starts a gRPC server exposing one double. upstream is the address of the
 // real service it forwards to.
 func ServeGRPC(listen, kind, upstream, journalPath string, mutate Mutation) error {
-	lis, err := net.Listen("tcp", listen)
+	var lc net.ListenConfig
+	lis, err := lc.Listen(context.Background(), "tcp", listen)
 	if err != nil {
 		return err
 	}

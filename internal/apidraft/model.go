@@ -145,10 +145,10 @@ func (m *Model) Emit() string {
 				tag = "`" + tag + "`"
 			}
 			if tag == "" {
-				b.WriteString(fmt.Sprintf("	%s %s\n", f.Name, f.Type))
+				fmt.Fprintf(&b, "	%s %s\n", f.Name, f.Type)
 				continue
 			}
-			b.WriteString(fmt.Sprintf("	%s %s %s\n", f.Name, f.Type, tag))
+			fmt.Fprintf(&b, "	%s %s %s\n", f.Name, f.Type, tag)
 		}
 		b.WriteString("}\n\n")
 	}

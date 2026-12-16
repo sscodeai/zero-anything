@@ -523,7 +523,7 @@ func numberType(owner, field string, obs *fieldObs) string {
 
 // kindOf names the JSON kind of a decoded value.
 func kindOf(v any) string {
-	switch v.(type) {
+	switch t := v.(type) {
 	case nil:
 		return "null"
 	case bool:
@@ -531,7 +531,7 @@ func kindOf(v any) string {
 	case string:
 		return "string"
 	case json.Number:
-		s := v.(json.Number).String()
+		s := t.String()
 		if strings.ContainsAny(s, ".eE") {
 			return "number"
 		}

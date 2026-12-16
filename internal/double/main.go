@@ -52,10 +52,12 @@ func appendJournal(path string, j Journal) {
 		log.Printf("journal open: %v", err)
 		return
 	}
-	defer f.Close()
 	j.At = time.Now().UTC().Format(time.RFC3339Nano)
 	if err := json.NewEncoder(f).Encode(j); err != nil {
 		log.Printf("journal write: %v", err)
+	}
+	if err := f.Close(); err != nil {
+		log.Printf("journal close: %v", err)
 	}
 }
 
@@ -74,10 +76,12 @@ func (r *recorder) append(j Journal) {
 		log.Printf("journal open: %v", err)
 		return
 	}
-	defer f.Close()
 	enc := json.NewEncoder(f)
 	if err := enc.Encode(j); err != nil {
 		log.Printf("journal write: %v", err)
+	}
+	if err := f.Close(); err != nil {
+		log.Printf("journal close: %v", err)
 	}
 }
 
@@ -211,7 +215,15 @@ func Run() {
 	})
 
 	log.Printf("double %s listening on %s mutation=%q journal=%s", *kind, *listen, *mutation, *journal)
-	if err := http.ListenAndServe(*listen, mux); err != nil {
+	srv := &http.Server{
+		Addr:              *listen,
+		Handler:           mux,
+		ReadHeaderTimeout: 10 * time.Second,
+		ReadTimeout:       30 * time.Second,
+		WriteTimeout:      30 * time.Second,
+		IdleTimeout:       60 * time.Second,
+	}
+	if err := srv.ListenAndServe(); err != nil {
 		log.Fatal(err)
 	}
 }

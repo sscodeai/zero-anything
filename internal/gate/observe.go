@@ -326,11 +326,6 @@ func addItem(ch Chain, userID string, it CartItem) error {
 	return err
 }
 
-func placeOrder(ch Chain, payload json.RawMessage) ([]byte, error) {
-	return grpcurl("-plaintext", "-import-path", protoDir, "-proto", "demo.proto",
-		"-d", string(payload), ch.Checkout, "oteldemo.CheckoutService/PlaceOrder")
-}
-
 // kafkaOffset reads the current end offset of the order-events topic.
 func kafkaOffset(ch Chain) int64 {
 	out, err := runCmd("docker", "exec", ch.KafkaCtr,

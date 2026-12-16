@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"strings"
 )
 
 // journal handling for a run.
@@ -47,10 +46,12 @@ func writeCaseMarker(path, caseID string) error {
 	if err != nil {
 		return err
 	}
-	defer f.Close()
 	rec := caseMarker{Service: markerService, Path: caseID}
-	enc := json.NewEncoder(f)
-	return enc.Encode(rec)
+	if err := json.NewEncoder(f).Encode(rec); err != nil {
+		_ = f.Close()
+		return err
+	}
+	return f.Close()
 }
 
 // readCaseSignals returns the downstream_http signals recorded for one case: the
@@ -66,7 +67,7 @@ func readCaseSignals(path, caseID string) []Signal {
 	if err != nil {
 		return nil
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 
 	type raw struct {
 		Service string          `json:"service"`
@@ -121,35 +122,4 @@ func readCaseSignals(path, caseID string) []Signal {
 		})
 	}
 	return sigs
-}
-
-// trimJournal drops journal records older than the newest N case windows, so a
-// long-lived file does not grow without bound across many runs.
-func trimJournal(path string, keepWindows int) {
-	if path == "" || keepWindows <= 0 {
-		return
-	}
-	b, err := os.ReadFile(path)
-	if err != nil {
-		return
-	}
-	lines := strings.Split(strings.TrimRight(string(b), "\n"), "\n")
-
-	// Walk backwards counting marker records.
-	markers := 0
-	cut := len(lines)
-	for i := len(lines) - 1; i >= 0; i-- {
-		if strings.Contains(lines[i], `"`+markerService+`"`) {
-			markers++
-			if markers > keepWindows {
-				cut = i
-				break
-			}
-		}
-	}
-	if cut == len(lines) {
-		return
-	}
-	out := strings.Join(lines[cut:], "\n") + "\n"
-	_ = os.WriteFile(path, []byte(out), 0o644)
 }
