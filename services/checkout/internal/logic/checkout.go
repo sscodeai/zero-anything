@@ -72,7 +72,7 @@ func (c *Checkout) PlaceOrder(ctx context.Context, req *pb.PlaceOrderRequest) (*
 	}
 	total = mustSum(total, prep.shippingCost)
 	for _, it := range prep.orderItems {
-		multPrice := multiply(it.GetCost(), uint32(it.GetItem().GetQuantity()))
+		multPrice := multiply(it.GetCost(), uint32(it.GetItem().GetQuantity())) //nolint:gosec // preserve the original service quantity conversion
 		total = mustSum(total, multPrice)
 	}
 
@@ -124,20 +124,20 @@ func (c *Checkout) prepare(ctx context.Context, req *pb.PlaceOrderRequest) (orde
 
 	cartItems, err := c.getCart(ctx, req.GetUserId())
 	if err != nil {
-		return out, fmt.Errorf("cart failure: %+v", err)
+		return out, fmt.Errorf("cart failure: %w", err)
 	}
 	orderItems, err := c.priceItems(ctx, cartItems, req.GetUserCurrency())
 	if err != nil {
-		return out, fmt.Errorf("failed to prepare order: %+v", err)
+		return out, fmt.Errorf("failed to prepare order: %w", err)
 	}
 	// The quote is asked for in USD and converted afterwards.
 	shippingUSD, err := c.quoteShipping(ctx, req.GetAddress(), cartItems)
 	if err != nil {
-		return out, fmt.Errorf("shipping quote failure: %+v", err)
+		return out, fmt.Errorf("shipping quote failure: %w", err)
 	}
 	shippingPrice, err := c.convert(ctx, shippingUSD, req.GetUserCurrency())
 	if err != nil {
-		return out, fmt.Errorf("failed to convert shipping cost to currency: %+v", err)
+		return out, fmt.Errorf("failed to convert shipping cost to currency: %w", err)
 	}
 
 	out.shippingCost = shippingPrice
@@ -149,14 +149,14 @@ func (c *Checkout) prepare(ctx context.Context, req *pb.PlaceOrderRequest) (orde
 func (c *Checkout) getCart(ctx context.Context, userID string) ([]*pb.CartItem, error) {
 	cart, err := c.svc.Cart.GetCart(ctx, &pb.GetCartRequest{UserId: userID})
 	if err != nil {
-		return nil, fmt.Errorf("failed to get user cart during checkout: %+v", err)
+		return nil, fmt.Errorf("failed to get user cart during checkout: %w", err)
 	}
 	return cart.GetItems(), nil
 }
 
 func (c *Checkout) emptyCart(ctx context.Context, userID string) error {
 	if _, err := c.svc.Cart.EmptyCart(ctx, &pb.EmptyCartRequest{UserId: userID}); err != nil {
-		return fmt.Errorf("failed to empty user cart during checkout: %+v", err)
+		return fmt.Errorf("failed to empty user cart during checkout: %w", err)
 	}
 	return nil
 }
@@ -187,7 +187,7 @@ func (c *Checkout) convert(ctx context.Context, from *pb.Money, toCurrency strin
 		ToCode: toCurrency,
 	})
 	if err != nil {
-		return nil, fmt.Errorf("failed to convert currency: %+v", err)
+		return nil, fmt.Errorf("failed to convert currency: %w", err)
 	}
 	return result, err
 }
@@ -198,17 +198,17 @@ func (c *Checkout) quoteShipping(ctx context.Context, address *pb.Address, items
 		"items":   items,
 	})
 	if err != nil {
-		return nil, fmt.Errorf("failed to marshal ship order request: %+v", err)
+		return nil, fmt.Errorf("failed to marshal ship order request: %w", err)
 	}
 
 	req, err := http.NewRequestWithContext(ctx, "POST", c.svc.ShippingURL+"/get-quote", bytes.NewBuffer(quotePayload))
 	if err != nil {
-		return nil, fmt.Errorf("failed to create request: %+v", err)
+		return nil, fmt.Errorf("failed to create request: %w", err)
 	}
 	req.Header.Set("Content-Type", "application/json")
 	resp, err := c.svc.HTTP.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("failed POST to shipping service: %+v", err)
+		return nil, fmt.Errorf("failed POST to shipping service: %w", err)
 	}
 	defer func() { _ = resp.Body.Close() }()
 
@@ -218,14 +218,14 @@ func (c *Checkout) quoteShipping(ctx context.Context, address *pb.Address, items
 
 	shippingQuoteBytes, err := io.ReadAll(resp.Body)
 	if err != nil {
-		return nil, fmt.Errorf("failed to read shipping quote response: %+v", err)
+		return nil, fmt.Errorf("failed to read shipping quote response: %w", err)
 	}
 
 	var quoteResp struct {
 		CostUsd *pb.Money `json:"cost_usd"`
 	}
 	if err := json.Unmarshal(shippingQuoteBytes, &quoteResp); err != nil {
-		return nil, fmt.Errorf("failed to unmarshal shipping quote: %+v", err)
+		return nil, fmt.Errorf("failed to unmarshal shipping quote: %w", err)
 	}
 	if quoteResp.CostUsd == nil {
 		return nil, fmt.Errorf("shipping quote missing cost_usd field")
@@ -240,17 +240,17 @@ func (c *Checkout) shipOrder(ctx context.Context, address *pb.Address, items []*
 		"items":   items,
 	})
 	if err != nil {
-		return "", fmt.Errorf("failed to marshal ship order request: %+v", err)
+		return "", fmt.Errorf("failed to marshal ship order request: %w", err)
 	}
 
 	req, err := http.NewRequestWithContext(ctx, "POST", c.svc.ShippingURL+"/ship-order", bytes.NewBuffer(shipPayload))
 	if err != nil {
-		return "", fmt.Errorf("failed to create request: %+v", err)
+		return "", fmt.Errorf("failed to create request: %w", err)
 	}
 	req.Header.Set("Content-Type", "application/json")
 	resp, err := c.svc.HTTP.Do(req)
 	if err != nil {
-		return "", fmt.Errorf("failed POST to shipping service: %+v", err)
+		return "", fmt.Errorf("failed POST to shipping service: %w", err)
 	}
 	defer func() { _ = resp.Body.Close() }()
 
@@ -260,14 +260,14 @@ func (c *Checkout) shipOrder(ctx context.Context, address *pb.Address, items []*
 
 	trackingRespBytes, err := io.ReadAll(resp.Body)
 	if err != nil {
-		return "", fmt.Errorf("failed to read ship order response: %+v", err)
+		return "", fmt.Errorf("failed to read ship order response: %w", err)
 	}
 
 	var shipResp struct {
 		TrackingID string `json:"tracking_id"`
 	}
 	if err := json.Unmarshal(trackingRespBytes, &shipResp); err != nil {
-		return "", fmt.Errorf("failed to unmarshal ship order response: %+v", err)
+		return "", fmt.Errorf("failed to unmarshal ship order response: %w", err)
 	}
 	if shipResp.TrackingID == "" {
 		return "", fmt.Errorf("ship order response missing tracking_id field")
@@ -293,7 +293,7 @@ func (c *Checkout) sendConfirmation(ctx context.Context, email string, order *pb
 		"order": order,
 	})
 	if err != nil {
-		return fmt.Errorf("failed to marshal order to JSON: %+v", err)
+		return fmt.Errorf("failed to marshal order to JSON: %w", err)
 	}
 
 	emailCtx, cancel := context.WithTimeout(ctx, emailRequestTimeout)
@@ -301,12 +301,12 @@ func (c *Checkout) sendConfirmation(ctx context.Context, email string, order *pb
 
 	req, err := http.NewRequestWithContext(emailCtx, "POST", c.svc.EmailURL+"/send_order_confirmation", bytes.NewBuffer(emailPayload))
 	if err != nil {
-		return fmt.Errorf("failed to create request: %+v", err)
+		return fmt.Errorf("failed to create request: %w", err)
 	}
 	req.Header.Set("Content-Type", "application/json")
 	resp, err := c.svc.HTTP.Do(req)
 	if err != nil {
-		return fmt.Errorf("failed POST to email service: %+v", err)
+		return fmt.Errorf("failed POST to email service: %w", err)
 	}
 	defer func() { _ = resp.Body.Close() }()
 

@@ -215,7 +215,15 @@ func Run() {
 	})
 
 	log.Printf("double %s listening on %s mutation=%q journal=%s", *kind, *listen, *mutation, *journal)
-	if err := http.ListenAndServe(*listen, mux); err != nil {
+	srv := &http.Server{
+		Addr:              *listen,
+		Handler:           mux,
+		ReadHeaderTimeout: 10 * time.Second,
+		ReadTimeout:       30 * time.Second,
+		WriteTimeout:      30 * time.Second,
+		IdleTimeout:       60 * time.Second,
+	}
+	if err := srv.ListenAndServe(); err != nil {
 		log.Fatal(err)
 	}
 }

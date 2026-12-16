@@ -19,11 +19,8 @@ import (
 	"crypto/tls"
 	"fmt"
 	"io"
-	"net"
 	"net/http"
 	"time"
-
-	"golang.org/x/net/http2"
 )
 
 // Verdict is what the wire showed.
@@ -39,11 +36,11 @@ type Verdict struct {
 // FrameRequest wraps a protobuf message in the 5-byte gRPC message prefix.
 func FrameRequest(msg []byte) []byte {
 	out := make([]byte, 5+len(msg))
-	out[0] = 0 // not compressed
-	out[1] = byte(len(msg) >> 24)
-	out[2] = byte(len(msg) >> 16)
-	out[3] = byte(len(msg) >> 8)
-	out[4] = byte(len(msg))
+	out[0] = 0                    // not compressed
+	out[1] = byte(len(msg) >> 24) //nolint:gosec // gRPC frame header splits the length into four bytes
+	out[2] = byte(len(msg) >> 16) //nolint:gosec // gRPC frame header splits the length into four bytes
+	out[3] = byte(len(msg) >> 8)  //nolint:gosec // gRPC frame header splits the length into four bytes
+	out[4] = byte(len(msg))       //nolint:gosec // gRPC frame header splits the length into four bytes
 	copy(out[5:], msg)
 	return out
 }
@@ -74,19 +71,20 @@ func Probe(ctx context.Context, addr, method string, msg []byte, timeout time.Du
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
-	tr := &http2.Transport{}
+	tr := &http.Transport{}
 	scheme := "http"
 	if tlsCfg != nil {
 		tr.TLSClientConfig = tlsCfg
 		scheme = "https"
+		var protocols http.Protocols
+		protocols.SetHTTP1(true)
+		protocols.SetHTTP2(true)
+		tr.Protocols = &protocols
 	} else {
-		// AllowHTTP lets the transport speak h2c to a plaintext server. Without a custom
-		// DialTLSContext it refuses, because http2.Transport assumes TLS.
-		tr.AllowHTTP = true
-		tr.DialTLSContext = func(ctx context.Context, network, addr string, _ *tls.Config) (net.Conn, error) {
-			var d net.Dialer
-			return d.DialContext(ctx, network, addr)
-		}
+		// UnencryptedHTTP2 lets the transport speak h2c with prior knowledge.
+		var protocols http.Protocols
+		protocols.SetUnencryptedHTTP2(true)
+		tr.Protocols = &protocols
 	}
 
 	framed := FrameRequest(msg)

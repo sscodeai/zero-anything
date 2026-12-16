@@ -396,7 +396,7 @@ func Audit(truth map[string]string, obs []Observation) Report {
 		if d.Type != want {
 			r.Wrong++
 		}
-		if "int64" != want {
+		if want != "int64" {
 			r.Naive++
 		}
 	}

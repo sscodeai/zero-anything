@@ -78,13 +78,13 @@ func main() {
 // guessing it from the method name is exactly the sort of inference that produces confident
 // nonsense.
 func encode(protoDir, protoFile, reqMsg, body string) ([]byte, error) {
-	cmd := exec.Command("protoc", "--proto_path="+protoDir, "--encode="+reqMsg, protoFile)
+	cmd := exec.CommandContext(context.Background(), "protoc", "--proto_path="+protoDir, "--encode="+reqMsg, protoFile)
 	cmd.Stdin = strings.NewReader(body)
 	var out, errb bytes.Buffer
 	cmd.Stdout = &out
 	cmd.Stderr = &errb
 	if err := cmd.Run(); err != nil {
-		return nil, fmt.Errorf("%v: %s", err, strings.TrimSpace(errb.String()))
+		return nil, fmt.Errorf("%w: %s", err, strings.TrimSpace(errb.String()))
 	}
 	if out.Len() == 0 {
 		return nil, fmt.Errorf("protoc produced no bytes for %q", body)

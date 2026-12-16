@@ -1,13 +1,14 @@
 package gate
 
 import (
+	"context"
 	"os/exec"
 	"strings"
 )
 
 // runCmd runs a command and returns trimmed stdout.
 func runCmd(name string, args ...string) (string, error) {
-	out, err := exec.Command(name, args...).Output()
+	out, err := exec.CommandContext(context.Background(), name, args...).Output()
 	return strings.TrimSpace(string(out)), err
 }
 

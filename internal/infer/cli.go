@@ -348,7 +348,7 @@ func emitAPI(res *Result) string {
 				tag += ",optional"
 			}
 			tag += "\"`"
-			b.WriteString(fmt.Sprintf("	%s %s %s\n", f.Name, f.Type, tag))
+			fmt.Fprintf(&b, "	%s %s %s\n", f.Name, f.Type, tag)
 		}
 		b.WriteString("}\n\n")
 	}

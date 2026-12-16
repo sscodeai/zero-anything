@@ -161,7 +161,7 @@ func resolveAddr(s *svcRef) (string, error) {
 	if s.Container == "" || s.Port == "" {
 		return "", fmt.Errorf("service has neither addr nor container/port")
 	}
-	out, err := exec.Command("docker", "port", s.Container, s.Port).Output()
+	out, err := exec.CommandContext(context.Background(), "docker", "port", s.Container, s.Port).Output()
 	if err != nil {
 		return "", fmt.Errorf("docker port %s %s: %w", s.Container, s.Port, err)
 	}
@@ -252,7 +252,7 @@ func encodeWire(root, protoDir, protoFile, method string, body json.RawMessage, 
 	textLoose := unquoteNumericStrings(text)
 	for _, cand := range cands {
 		for _, attempt := range []string{text, textLoose} {
-			cmd := exec.Command("protoc", "--proto_path="+protoDir, "--encode="+cand, protoFile)
+			cmd := exec.CommandContext(context.Background(), "protoc", "--proto_path="+protoDir, "--encode="+cand, protoFile)
 			cmd.Stdin = strings.NewReader(attempt)
 			var out, errb bytes.Buffer
 			cmd.Stdout = &out

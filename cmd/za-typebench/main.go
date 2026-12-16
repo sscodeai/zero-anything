@@ -69,12 +69,13 @@ func main() {
 			continue
 		}
 		got := d.Type
-		if got == "" {
+		switch got {
+		case "":
 			undecided++
 			got = "(undecided)"
-		} else if got == want {
+		case want:
 			hit++
-		} else {
+		default:
 			miss++
 		}
 		byWant[want]++
