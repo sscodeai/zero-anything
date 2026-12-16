@@ -12,7 +12,8 @@ This file is the single source of truth for engineering rules in this repository
 | Command | Purpose |
 | --- | --- |
 | `make help` | list all developer targets |
-| `make ci` | fmt, vet, unit tests, hygiene (the fast pre-push check) |
+| `make ci` | quality gate (fmt, vet, lint, race tests, coverage, vuln, tidy) and hygiene |
+| `make quality` | fmt, vet, lint, race tests, coverage, vuln, tidy |
 | `make build` | build every binary into `bin/` |
 | `make test` | unit tests (`go test ./...`) |
 | `make vet` | static analysis (`go vet ./...`) |
