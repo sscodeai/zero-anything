@@ -6,7 +6,7 @@
 SHELL := /bin/bash
 Z := $(CURDIR)
 
-.PHONY: help build tools test vet fmt acceptance mutants repartition infer grpc state total loop hygiene clean ci
+.PHONY: help build tools test test-race cover vet fmt lint vuln tidy-check quality acceptance mutants repartition infer grpc state total loop hygiene clean ci
 
 help: ## show this help
 	@grep -hE '^[a-z-]+:.*##' $(MAKEFILE_LIST) | sed 's/:.*##/\t/' | column -t -s $$'\t'
@@ -20,8 +20,29 @@ tools: ## install the external tools the proofs need (grpcurl, goctl, buf)
 test: ## unit tests
 	@go test ./...
 
+test-race: ## unit tests with the race detector and shuffled order
+	@go test -race -shuffle=on ./...
+
+cover: ## unit tests with a coverage report in out/cover.out
+	@mkdir -p out
+	@go test -coverprofile=out/cover.out ./...
+	@go tool cover -func=out/cover.out | tail -1
+
 vet: ## static analysis
 	@go vet ./...
+
+lint: ## static analysis with golangci-lint
+	@command -v golangci-lint >/dev/null 2>&1 || { echo "golangci-lint not found: https://golangci-lint.run/docs/welcome/install/"; exit 1; }
+	@golangci-lint run ./...
+
+vuln: ## scan dependencies and the standard library for known vulnerabilities
+	@command -v govulncheck >/dev/null 2>&1 || { echo "govulncheck not found: go install golang.org/x/vuln/cmd/govulncheck@latest"; exit 1; }
+	@govulncheck ./...
+
+tidy-check: ## fail if go.mod or go.sum are not tidy
+	@go mod tidy -diff
+
+quality: fmt vet lint test-race cover vuln tidy-check ## full local quality gate
 
 fmt: ## fail if anything is unformatted
 	@out=$$(gofmt -l cmd internal services 2>/dev/null); \
@@ -81,4 +102,4 @@ loop: ## full migration loop from the skeleton (pi fills, gate judges)
 clean: ## remove build output and gate artefacts
 	@rm -rf bin out/v-*.json journal/*.jsonl
 
-ci: fmt vet test hygiene ## what CI runs before the Docker jobs
+ci: quality hygiene ## what CI runs before the Docker jobs
