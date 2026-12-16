@@ -210,7 +210,7 @@ func (c *Checkout) quoteShipping(ctx context.Context, address *pb.Address, items
 	if err != nil {
 		return nil, fmt.Errorf("failed POST to shipping service: %+v", err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("failed POST to shipping service: expected 200, got %d", resp.StatusCode)
@@ -252,7 +252,7 @@ func (c *Checkout) shipOrder(ctx context.Context, address *pb.Address, items []*
 	if err != nil {
 		return "", fmt.Errorf("failed POST to shipping service: %+v", err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode != http.StatusOK {
 		return "", fmt.Errorf("failed POST to shipping service: expected 200, got %d", resp.StatusCode)
@@ -308,7 +308,7 @@ func (c *Checkout) sendConfirmation(ctx context.Context, email string, order *pb
 	if err != nil {
 		return fmt.Errorf("failed POST to email service: %+v", err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode != http.StatusOK {
 		return fmt.Errorf("failed POST to email service: expected 200, got %d", resp.StatusCode)

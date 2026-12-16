@@ -52,10 +52,12 @@ func appendJournal(path string, j Journal) {
 		log.Printf("journal open: %v", err)
 		return
 	}
-	defer f.Close()
 	j.At = time.Now().UTC().Format(time.RFC3339Nano)
 	if err := json.NewEncoder(f).Encode(j); err != nil {
 		log.Printf("journal write: %v", err)
+	}
+	if err := f.Close(); err != nil {
+		log.Printf("journal close: %v", err)
 	}
 }
 
@@ -74,10 +76,12 @@ func (r *recorder) append(j Journal) {
 		log.Printf("journal open: %v", err)
 		return
 	}
-	defer f.Close()
 	enc := json.NewEncoder(f)
 	if err := enc.Encode(j); err != nil {
 		log.Printf("journal write: %v", err)
+	}
+	if err := f.Close(); err != nil {
+		log.Printf("journal close: %v", err)
 	}
 }
 

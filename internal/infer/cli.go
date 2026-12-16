@@ -274,7 +274,7 @@ func loadSamples(root string) ([]Sample, []string) {
 	// endpoints, which is how a multi-route surface gets discovered.
 	journalPath := filepath.Join(root, "journal", "journal.jsonl")
 	if f, err := os.Open(journalPath); err == nil {
-		defer f.Close()
+		defer func() { _ = f.Close() }()
 		dec := json.NewDecoder(f)
 		seen := map[string]bool{}
 		for {

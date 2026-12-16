@@ -102,7 +102,7 @@ func Probe(ctx context.Context, addr, method string, msg []byte, timeout time.Du
 	if err != nil {
 		return Verdict{}, fmt.Errorf("round trip to %s/%s: %w", addr, method, err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
 	body, readErr := io.ReadAll(resp.Body)
 	// A stream that never closes will hit the context deadline; what arrived is still evidence,

@@ -47,10 +47,12 @@ func writeCaseMarker(path, caseID string) error {
 	if err != nil {
 		return err
 	}
-	defer f.Close()
 	rec := caseMarker{Service: markerService, Path: caseID}
-	enc := json.NewEncoder(f)
-	return enc.Encode(rec)
+	if err := json.NewEncoder(f).Encode(rec); err != nil {
+		_ = f.Close()
+		return err
+	}
+	return f.Close()
 }
 
 // readCaseSignals returns the downstream_http signals recorded for one case: the
@@ -66,7 +68,7 @@ func readCaseSignals(path, caseID string) []Signal {
 	if err != nil {
 		return nil
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 
 	type raw struct {
 		Service string          `json:"service"`
