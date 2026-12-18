@@ -321,7 +321,11 @@ func diffLocation(d string) (surface, key string, ok bool) {
 		}
 	}
 	if strings.HasPrefix(rest, "CHANGED ") {
-		return surface, strings.TrimSpace(rest[len("CHANGED "):]), true
+		key := strings.TrimSpace(rest[len("CHANGED "):])
+		if nl := strings.IndexByte(key, '\n'); nl >= 0 {
+			key = strings.TrimSpace(key[:nl])
+		}
+		return surface, key, true
 	}
 	return surface, "", false
 }
