@@ -10,8 +10,13 @@
 // fold the answered sheet back in and re-emit.
 package main
 
-import "github.com/sscodeai/zero-anything/internal/infer"
+import (
+	"context"
+	"os"
+
+	"github.com/sscodeai/zero-anything/internal/infer"
+)
 
 func main() {
-	infer.Run()
+	os.Exit(infer.Run(context.Background(), os.Args[1:], os.Stdout, os.Stderr))
 }
