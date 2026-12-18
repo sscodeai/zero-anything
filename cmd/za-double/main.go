@@ -7,8 +7,13 @@
 // catches defects.
 package main
 
-import "github.com/sscodeai/zero-anything/internal/double"
+import (
+	"context"
+	"os"
+
+	"github.com/sscodeai/zero-anything/internal/double"
+)
 
 func main() {
-	double.Run()
+	os.Exit(double.Run(context.Background(), os.Args[1:], os.Stdout, os.Stderr))
 }
