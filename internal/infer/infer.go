@@ -251,7 +251,13 @@ func (a *accumulator) foldObject(typeName string, obj map[string]any) {
 	}
 	fields := a.types[typeName]
 
-	for k, v := range obj {
+	keys := make([]string, 0, len(obj))
+	for k := range obj {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	for _, k := range keys {
+		v := obj[k]
 		fieldName := exported(k)
 		obs, ok := fields[fieldName]
 		if !ok {
