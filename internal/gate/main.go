@@ -1,8 +1,11 @@
 package gate
 
 import (
+	"context"
+	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -40,38 +43,48 @@ func chainFromTopology(topo *Topology, journalPath string) (Chain, error) {
 	return ch, nil
 }
 
-func Run() {
-	var (
-		topologyPath = flag.String("topology", "testdata/topology.json",
-			"topology declaration: services, entry points, edges")
-		baselinePath = flag.String("baseline", "out/baseline.json",
-			"baseline observation file; written on --record, compared on --check")
-		casesPath = flag.String("cases", "testdata/cases.json",
-			"recorded request set")
-		doRecord = flag.Bool("record", false,
-			"capture the baseline from the live system")
-		doCheck = flag.Bool("check", false,
-			"compare the live system against the baseline")
-		verdictPath = flag.String("verdict", "out/verdict.json",
-			"where to write the verdict")
-		journalPath = flag.String("journal", "",
-			"JSONL journal written by the doubles; defaults to the topology's")
-		wantSurfaces = flag.String("require-surfaces", "",
-			"surfaces that must each appear when recording; defaults to the topology's")
-		removalsPath = flag.String("expected-removals", "",
-			"JSON file declaring internal edges a repartition is allowed to remove")
-	)
-	flag.Parse()
+// Run executes the gate with explicit arguments and output streams and returns the
+// process exit code instead of calling os.Exit. The exit-code contract is unchanged:
+// 0 all cases match, 1 a case diverged, 2 bad input or a missing prerequisite,
+// 3 the observation could not be taken, 4 the baseline is structurally incomplete.
+func Run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
+	fs := flag.NewFlagSet("za-gate", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+
+	topologyPath := fs.String("topology", "testdata/topology.json",
+		"topology declaration: services, entry points, edges")
+	baselinePath := fs.String("baseline", "out/baseline.json",
+		"baseline observation file; written on --record, compared on --check")
+	casesPath := fs.String("cases", "testdata/cases.json",
+		"recorded request set")
+	doRecord := fs.Bool("record", false,
+		"capture the baseline from the live system")
+	doCheck := fs.Bool("check", false,
+		"compare the live system against the baseline")
+	verdictPath := fs.String("verdict", "out/verdict.json",
+		"where to write the verdict")
+	journalPath := fs.String("journal", "",
+		"JSONL journal written by the doubles; defaults to the topology's")
+	wantSurfaces := fs.String("require-surfaces", "",
+		"surfaces that must each appear when recording; defaults to the topology's")
+	removalsPath := fs.String("expected-removals", "",
+		"JSON file declaring internal edges a repartition is allowed to remove")
+	if err := fs.Parse(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return 0
+		}
+		return 2
+	}
 
 	if !*doRecord && !*doCheck {
-		fmt.Fprintln(os.Stderr, "usage: za-gate --record | --check  [--topology t.json] [--cases c.json]")
-		os.Exit(2)
+		writeln(stderr, "usage: za-gate --record | --check  [--topology t.json] [--cases c.json]")
+		return 2
 	}
 
 	topo, err := LoadTopology(*topologyPath)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "load topology: %v\n", err)
-		os.Exit(2)
+		writef(stderr, "load topology: %v\n", err)
+		return 2
 	}
 	jp := *journalPath
 	if jp == "" {
@@ -84,21 +97,21 @@ func Run() {
 
 	var cases []Request
 	if err := readJSON(*casesPath, &cases); err != nil {
-		fmt.Fprintf(os.Stderr, "read cases: %v\n", err)
-		os.Exit(2)
+		writef(stderr, "read cases: %v\n", err)
+		return 2
 	}
 	if len(cases) == 0 {
-		fmt.Fprintln(os.Stderr, "no cases to run")
-		os.Exit(2)
+		writeln(stderr, "no cases to run")
+		return 2
 	}
 
 	ch, err := chainFromTopology(topo, jp)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "resolve topology: %v\n", err)
-		os.Exit(2)
+		writef(stderr, "resolve topology: %v\n", err)
+		return 2
 	}
 
-	fmt.Printf("topology: %s (%d service(s), %d entry point(s), %d edge(s))\n",
+	writef(stdout, "topology: %s (%d service(s), %d entry point(s), %d edge(s))\n",
 		topo.Name, len(topo.Services), len(topo.EntryPoints), len(topo.Edges))
 
 	if *doRecord {
@@ -114,17 +127,17 @@ func Run() {
 		// The warm-up is not recorded and not compared; it exists so case 1 is measured
 		// in the same steady state as case 2 and 3.
 		if _, err := Observe(topo, ch, cases[0]); err != nil {
-			fmt.Fprintf(os.Stderr, "warm-up failed: %v\n", err)
-			os.Exit(3)
+			writef(stderr, "warm-up failed: %v\n", err)
+			return 3
 		}
-		fmt.Println("warm-up: one unrecorded call so case 1 is measured in steady state")
+		writeln(stdout, "warm-up: one unrecorded call so case 1 is measured in steady state")
 
 		var obs []Observation
 		for _, c := range cases {
 			o, err := Observe(topo, ch, c)
 			if err != nil {
-				fmt.Fprintf(os.Stderr, "case %s: %v\n", c.ID, err)
-				os.Exit(3)
+				writef(stderr, "case %s: %v\n", c.ID, err)
+				return 3
 			}
 
 			// A case that recorded fewer surfaces than its neighbours is usually a
@@ -132,58 +145,58 @@ func Run() {
 			// system. Retry once before deciding the topology is inconsistent — recording
 			// a thin baseline would blame the candidate for the rest of its life.
 			if missing := thinSurfaces([]Observation{o}, required); len(missing) > 0 {
-				fmt.Printf("case %s recorded thin (%v); retrying once\n", c.ID, missing)
+				writef(stdout, "case %s recorded thin (%v); retrying once\n", c.ID, missing)
 				if o2, err := Observe(topo, ch, c); err == nil {
 					o = o2
 				}
 			}
 
-			fmt.Printf("recorded %s: %d signals (%s)\n", o.CaseID, len(o.Signals), surfaceList(o))
+			writef(stdout, "recorded %s: %d signals (%s)\n", o.CaseID, len(o.Signals), surfaceList(o))
 			obs = append(obs, o)
 		}
 		// A thin baseline is silent now and blames the candidate later.
 		if missing := thinSurfaces(obs, required); len(missing) > 0 {
-			fmt.Fprintf(os.Stderr,
+			writef(stderr,
 				"baseline is thin: %v never appeared in any case.\n"+
 					"The topology declares these surfaces, so a recording that never "+
 					"exercises one is incomplete and would later blame the candidate.\n"+
 					"Check that the doubles/stubs are running before recording.\n", missing)
-			os.Exit(4)
+			return 4
 		}
 		// A declared edge that never fires is usually a broken double.
 		if idle := idleEdges(topo, obs); len(idle) > 0 {
-			fmt.Fprintln(os.Stderr, "declared edges that never fired:")
+			writeln(stderr, "declared edges that never fired:")
 			for _, e := range idle {
-				fmt.Fprintf(os.Stderr, "  %s -> %s (%s, key %q)\n", e.From, e.To, e.Transport, e.Key)
+				writef(stderr, "  %s -> %s (%s, key %q)\n", e.From, e.To, e.Transport, e.Key)
 			}
-			os.Exit(4)
+			return 4
 		}
 		if err := writeJSON(*baselinePath, obs); err != nil {
-			fmt.Fprintf(os.Stderr, "write baseline: %v\n", err)
-			os.Exit(3)
+			writef(stderr, "write baseline: %v\n", err)
+			return 3
 		}
-		fmt.Printf("baseline written to %s (%d cases)\n", *baselinePath, len(obs))
+		writef(stdout, "baseline written to %s (%d cases)\n", *baselinePath, len(obs))
 
 		// A contaminated baseline is silent now and blames the candidate later.
 		if problems := checkCaseIsolation(cases, obs); len(problems) > 0 {
-			fmt.Fprintln(os.Stderr, "\nbaseline records look cross-contaminated:")
+			writeln(stderr, "\nbaseline records look cross-contaminated:")
 			for _, p := range problems {
-				fmt.Fprintln(os.Stderr, "  "+p)
+				writeln(stderr, "  "+p)
 			}
-			fmt.Fprintln(os.Stderr,
+			writeln(stderr,
 				"Each case's outbound payload must carry its own request values. "+
 					"A shared journal without per-case delimiting causes this.")
-			os.Exit(5)
+			return 5
 		}
-		fmt.Println("case isolation: each case's payloads carry its own input")
-		return
+		writeln(stdout, "case isolation: each case's payloads carry its own input")
+		return 0
 	}
 
 	// --check
 	var baseline []Observation
 	if err := readJSON(*baselinePath, &baseline); err != nil {
-		fmt.Fprintf(os.Stderr, "read baseline: %v\n", err)
-		os.Exit(2)
+		writef(stderr, "read baseline: %v\n", err)
+		return 2
 	}
 	byID := map[string]Observation{}
 	for _, o := range baseline {
@@ -192,8 +205,8 @@ func Run() {
 
 	removals, err := loadExpectedRemovals(*removalsPath)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "read expected removals: %v\n", err)
-		os.Exit(2)
+		writef(stderr, "read expected removals: %v\n", err)
+		return 2
 	}
 
 	var verdicts []Verdict
@@ -203,20 +216,20 @@ func Run() {
 	// the steady state its baseline was recorded in, not while connections are being
 	// established.
 	if _, err := Observe(topo, ch, cases[0]); err != nil {
-		fmt.Fprintf(os.Stderr, "warm-up failed: %v\n", err)
-		os.Exit(3)
+		writef(stderr, "warm-up failed: %v\n", err)
+		return 3
 	}
 
 	for _, c := range cases {
 		base, ok := byID[c.ID]
 		if !ok {
-			fmt.Fprintf(os.Stderr, "case %s has no baseline\n", c.ID)
-			os.Exit(2)
+			writef(stderr, "case %s has no baseline\n", c.ID)
+			return 2
 		}
 		cand, err := Observe(topo, ch, c)
 		if err != nil {
-			fmt.Fprintf(os.Stderr, "case %s: %v\n", c.ID, err)
-			os.Exit(3)
+			writef(stderr, "case %s: %v\n", c.ID, err)
+			return 3
 		}
 		raw := Diff(base, cand)
 		failed, accepted := partitionDiffs(raw, removals)
@@ -240,14 +253,25 @@ func Run() {
 	}
 
 	if err := writeJSON(*verdictPath, verdicts); err != nil {
-		fmt.Fprintf(os.Stderr, "write verdict: %v\n", err)
-		os.Exit(3)
+		writef(stderr, "write verdict: %v\n", err)
+		return 3
 	}
-	printVerdicts(topo, verdicts)
+	printVerdicts(topo, verdicts, stdout)
 
 	if anyRed {
-		os.Exit(1)
+		return 1
 	}
+	return 0
+}
+
+// writef and writeln write to the streams passed to Run. Stream write failures are
+// deliberately ignored: they cannot change the behavioural verdict or exit code.
+func writef(w io.Writer, format string, args ...any) {
+	_, _ = fmt.Fprintf(w, format, args...)
+}
+
+func writeln(w io.Writer, args ...any) {
+	_, _ = fmt.Fprintln(w, args...)
 }
 
 // idleEdges reports declared edges that produced no signal in any case.
@@ -270,26 +294,26 @@ func idleEdges(topo *Topology, obs []Observation) []Edge {
 	return idle
 }
 
-func printVerdicts(topo *Topology, vs []Verdict) {
+func printVerdicts(topo *Topology, vs []Verdict, out io.Writer) {
 	for _, v := range vs {
 		if v.Green {
-			fmt.Printf("PASS %s\n", v.CaseID)
+			writef(out, "PASS %s\n", v.CaseID)
 		} else {
-			fmt.Printf("FAIL %s  surfaces=%v\n", v.CaseID, v.Surfaces)
+			writef(out, "FAIL %s  surfaces=%v\n", v.CaseID, v.Surfaces)
 			for _, d := range v.Diffs {
 				// Say where the difference came from, not only that it exists.
 				if surface, key, ok := diffLocation(d); ok {
 					if e, found := topo.EdgeByKey(surface, key); found {
-						fmt.Printf("  (edge %s -> %s over %s)\n", e.From, e.To, e.Transport)
+						writef(out, "  (edge %s -> %s over %s)\n", e.From, e.To, e.Transport)
 					}
 				}
-				fmt.Printf("  %s\n", d)
+				writef(out, "  %s\n", d)
 			}
 		}
 		// Accepted boundary changes are reported even on a green case: a human must be
 		// able to see that an internal edge moved, and why.
 		for _, r := range v.AcceptedRemovals {
-			fmt.Printf("  ~ accepted removal: [%s] %s\n    reason: %s\n    replaced by: %s\n",
+			writef(out, "  ~ accepted removal: [%s] %s\n    reason: %s\n    replaced by: %s\n",
 				r.Surface, r.Key, strings.TrimSpace(r.Reason), r.ReplacedBy)
 		}
 	}
@@ -299,8 +323,8 @@ func printVerdicts(topo *Topology, vs []Verdict) {
 			green++
 		}
 	}
-	fmt.Printf("\n%d/%d cases green\n", green, len(vs))
-	fmt.Printf("verdict: %s\n", filepath.Base(os.Args[0]))
+	writef(out, "\n%d/%d cases green\n", green, len(vs))
+	writef(out, "verdict: %s\n", filepath.Base(os.Args[0]))
 }
 
 // diffLocation pulls (surface, key) out of a diff line, so the report can name the
