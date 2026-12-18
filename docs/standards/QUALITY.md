@@ -12,7 +12,7 @@ automated remain review questions in the PR template or AI review.
 | `make lint` | `golangci-lint run ./...` |
 | `make test` | `go test ./...` |
 | `make test-race` | `go test -race -shuffle=on ./...` |
-| `make cover` | unit tests with `out/cover.out` and a total line |
+| `make cover` | unit tests with `out/cover.out`, per-package thresholds and a total line |
 | `make vuln` | `govulncheck ./...` |
 | `make tidy-check` | `go mod tidy -diff` |
 | `make quality` | `fmt`, `vet`, `lint`, `test-race`, `cover`, `vuln`, `tidy-check` |
@@ -54,9 +54,10 @@ G115 is handled inline at the binary framing and migrated quantity conversion si
 ## CI mapping
 
 `.github/workflows/ci.yml` build job runs gofmt, vet, golangci-lint v2.16.0, build,
-`go test -race -shuffle=on -coverprofile=cover.out ./...`, uploads the coverage
-artifact, runs govulncheck v1.11.0, and verifies `go mod tidy -diff`. The gate job
-runs the Docker-backed acceptance, repartition, and infer proofs unchanged.
+`go test -race -shuffle=on -coverprofile=cover.out ./...`, enforces the per-package
+coverage floors in `scripts/cover-gate.sh`, uploads the coverage artifact, runs
+govulncheck v1.11.0, and verifies `go mod tidy -diff`. The gate job runs the
+Docker-backed acceptance, repartition, and infer proofs unchanged.
 
 The Go toolchain comes from `go.mod` (`go 1.26.12`). Do not pin a separate version
 in CI.
@@ -72,16 +73,18 @@ complements, and never replaces, `make ci` and the gate job.
 
 ## Baseline and targets
 
-Measured on 2026-12-16 after P1:
+Measured on 2026-12-19 after the core test and refactor series:
 
 - golangci-lint: 0 issues.
-- govulncheck: no vulnerabilities (toolchain go1.26.12, x/net v0.64.0, otel v1.47.0).
-- Unit coverage: total 3.4%; `internal/bigquery` 60.6%, `internal/h2probe` 75.4%,
-  all other packages 0.0%. Raising coverage for `internal/gate`, `internal/infer`,
-  `internal/apidraft`, and `internal/protodraft` is the next task; `cover` stays
-  report-only until those tests exist.
-- Docker e2e proofs were not run during P1. The CI gate job remains the source of
-  truth for behavioural parity.
+- govulncheck: no vulnerabilities.
+- Unit coverage: total 41.1%. Per-package: `internal/apidraft` 89.8%,
+  `internal/bigquery` 60.6%, `internal/descread` 100.0%, `internal/double` 30.3%,
+  `internal/gate` 60.1%, `internal/h2probe` 75.4%, `internal/infer` 80.2%,
+  `internal/protodraft` 95.0%. `scripts/cover-gate.sh` enforces regression floors
+  just below these values; `services/*` remain covered by Docker acceptance proofs
+  and are not listed in the unit floor table.
+- Docker e2e proofs were not rerun during this series. The CI gate job remains the
+  source of truth for behavioural parity.
 
 ## Skills workflow
 

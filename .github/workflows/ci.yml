@@ -42,6 +42,9 @@ jobs:
       - name: unit tests
         run: go test -race -shuffle=on -coverprofile=cover.out ./...
 
+      - name: coverage thresholds
+        run: bash scripts/cover-gate.sh cover.out
+
       - name: upload coverage
         if: always()
         uses: actions/upload-artifact@v4
