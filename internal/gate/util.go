@@ -7,8 +7,8 @@ import (
 )
 
 // runCmd runs a command and returns trimmed stdout.
-func runCmd(name string, args ...string) (string, error) {
-	out, err := exec.CommandContext(context.Background(), name, args...).Output()
+func runCmd(ctx context.Context, name string, args ...string) (string, error) {
+	out, err := exec.CommandContext(ctx, name, args...).Output()
 	return strings.TrimSpace(string(out)), err
 }
 

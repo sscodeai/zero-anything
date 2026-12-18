@@ -213,7 +213,7 @@ func Run(ctx context.Context, args []string, _ io.Writer, stderr io.Writer) int 
 		}
 		logger.Printf("grpc double %s listening on %s mutation=%q upstream=%s journal=%s",
 			*kind, *listen, *mutation, *upstream, *journal)
-		if err := ServeGRPC(*listen, *kind, *upstream, *journal, Mutation(*mutation)); err != nil {
+		if err := ServeGRPC(ctx, *listen, *kind, *upstream, *journal, Mutation(*mutation)); err != nil {
 			logger.Print(err)
 			return 1
 		}

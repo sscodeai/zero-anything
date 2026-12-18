@@ -46,7 +46,7 @@ type topology struct {
 //
 // Failure is not fatal. A method that cannot be probed keeps its open question, which is the
 // right degradation: the draft must not claim knowledge it does not have.
-func collectStreamVerdicts(root string, samples []Sample) (map[string]protodraft.StreamVerdict, []string) {
+func collectStreamVerdicts(ctx context.Context, root string, samples []Sample) (map[string]protodraft.StreamVerdict, []string) {
 	out := map[string]protodraft.StreamVerdict{}
 	var notes []string
 
@@ -77,7 +77,7 @@ func collectStreamVerdicts(root string, samples []Sample) (map[string]protodraft
 			failed++
 			continue
 		}
-		addr, err := resolveAddr(svc)
+		addr, err := resolveAddr(ctx, svc)
 		if err != nil {
 			if os.Getenv("ZA_PROBE_DEBUG") != "" {
 				fmt.Fprintf(os.Stderr, "probe skip %s: addr: %v\n", method, err)
@@ -85,7 +85,7 @@ func collectStreamVerdicts(root string, samples []Sample) (map[string]protodraft
 			failed++
 			continue
 		}
-		raw, err := encodeWire(root, svc.Proto, svc.ImportPath, method, s.Request, reqTypes)
+		raw, err := encodeWire(ctx, root, svc.Proto, svc.ImportPath, method, s.Request, reqTypes)
 		if err != nil {
 			if os.Getenv("ZA_PROBE_DEBUG") != "" {
 				fmt.Fprintf(os.Stderr, "probe skip %s: encode: %v\n", method, err)
@@ -93,7 +93,7 @@ func collectStreamVerdicts(root string, samples []Sample) (map[string]protodraft
 			failed++
 			continue
 		}
-		v, err := h2probe.Probe(context.Background(), addr, method, raw, 8*time.Second, nil)
+		v, err := h2probe.Probe(ctx, addr, method, raw, 8*time.Second, nil)
 		if err != nil {
 			if os.Getenv("ZA_PROBE_DEBUG") != "" {
 				fmt.Fprintf(os.Stderr, "probe skip %s: %v\n", method, err)
@@ -154,14 +154,14 @@ func serviceForMethod(tp *topology, method string) *svcRef {
 	return nil
 }
 
-func resolveAddr(s *svcRef) (string, error) {
+func resolveAddr(ctx context.Context, s *svcRef) (string, error) {
 	if s.Addr != "" {
 		return s.Addr, nil
 	}
 	if s.Container == "" || s.Port == "" {
 		return "", fmt.Errorf("service has neither addr nor container/port")
 	}
-	out, err := exec.CommandContext(context.Background(), "docker", "port", s.Container, s.Port).Output()
+	out, err := exec.CommandContext(ctx, "docker", "port", s.Container, s.Port).Output()
 	if err != nil {
 		return "", fmt.Errorf("docker port %s %s: %w", s.Container, s.Port, err)
 	}
@@ -215,7 +215,7 @@ func methodRequestTypes(descPath, protoPkg string) map[string]string {
 // method name: that convention fails for methods like Convert (whose request is
 // CurrencyConversionRequest), and the failure mode is a silently unprobed method rather than an
 // error.
-func encodeWire(root, protoDir, protoFile, method string, body json.RawMessage, reqTypes map[string]string) ([]byte, error) {
+func encodeWire(ctx context.Context, root, protoDir, protoFile, method string, body json.RawMessage, reqTypes map[string]string) ([]byte, error) {
 	if protoDir == "" || protoFile == "" || len(body) == 0 {
 		return nil, fmt.Errorf("missing proto or body")
 	}
@@ -252,7 +252,7 @@ func encodeWire(root, protoDir, protoFile, method string, body json.RawMessage, 
 	textLoose := unquoteNumericStrings(text)
 	for _, cand := range cands {
 		for _, attempt := range []string{text, textLoose} {
-			cmd := exec.CommandContext(context.Background(), "protoc", "--proto_path="+protoDir, "--encode="+cand, protoFile)
+			cmd := exec.CommandContext(ctx, "protoc", "--proto_path="+protoDir, "--encode="+cand, protoFile)
 			cmd.Stdin = strings.NewReader(attempt)
 			var out, errb bytes.Buffer
 			cmd.Stdout = &out

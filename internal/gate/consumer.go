@@ -48,7 +48,7 @@ type Consumer struct {
 // nothing has EVER been applied, which is exactly the state a broken consumer sits in, while 0
 // means it committed and the topic is empty. Treating them as the same value would hide the
 // failure this surface exists for.
-func consumerOffset(topo *Topology, c Consumer) (string, error) {
+func consumerOffset(ctx context.Context, topo *Topology, c Consumer) (string, error) {
 	if c.Container == "" {
 		return "", fmt.Errorf("consumer %q names no container", c.Name)
 	}
@@ -69,7 +69,7 @@ func consumerOffset(topo *Topology, c Consumer) (string, error) {
 		}
 	}
 	full := append([]string{"exec", c.Container}, args...)
-	out, err := exec.CommandContext(context.Background(), "docker", full...).CombinedOutput()
+	out, err := exec.CommandContext(ctx, "docker", full...).CombinedOutput()
 	text := string(out)
 	if err != nil && !strings.Contains(text, "CURRENT-OFFSET") {
 		return "", fmt.Errorf("query group %s: %w: %s", c.Group, err, firstLines(text, 3))
@@ -97,13 +97,13 @@ func consumerOffset(topo *Topology, c Consumer) (string, error) {
 // A boolean would be simpler and worse: it cannot tell "applied this case's message" from
 // "drained an earlier backlog and then stalled", which is exactly the state a broken consumer
 // sits in.
-func consumerSignals(topo *Topology, before map[string]string) []Signal {
+func consumerSignals(ctx context.Context, topo *Topology, before map[string]string) []Signal {
 	if len(topo.Consumers) == 0 {
 		return nil
 	}
 	var out []Signal
 	for _, c := range topo.Consumers {
-		now, err := consumerOffset(topo, c)
+		now, err := consumerOffset(ctx, topo, c)
 		if err != nil {
 			out = append(out, Signal{
 				Surface: "consumer",
@@ -135,10 +135,10 @@ func consumerSignals(topo *Topology, before map[string]string) []Signal {
 }
 
 // consumerOffsets snapshots every declared group before a case runs.
-func consumerOffsets(topo *Topology) map[string]string {
+func consumerOffsets(ctx context.Context, topo *Topology) map[string]string {
 	out := map[string]string{}
 	for _, c := range topo.Consumers {
-		v, err := consumerOffset(topo, c)
+		v, err := consumerOffset(ctx, topo, c)
 		if err != nil {
 			v = "?" + err.Error()
 		}

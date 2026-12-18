@@ -136,7 +136,7 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	// a proto, and that is the shape a go-zero project is generated from.
 	// Probe every observed gRPC method for streaming before building the draft. One captured
 	// request/response pair cannot distinguish unary from server-streaming; the message count can.
-	streams, streamNotes := collectStreamVerdicts(root, samples)
+	streams, streamNotes := collectStreamVerdicts(ctx, root, samples)
 	for _, n := range streamNotes {
 		writeln(stdout, "note:", n)
 	}
@@ -196,7 +196,6 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		return 1
 	}
 	writef(stdout, "review sheet: %s\n", reviewPath)
-	_ = ctx
 	return 0
 }
 

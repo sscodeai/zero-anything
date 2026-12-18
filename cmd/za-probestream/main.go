@@ -16,6 +16,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"os/signal"
 	"strings"
 	"time"
 
@@ -23,6 +24,8 @@ import (
 )
 
 func main() {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	defer stop()
 	addr := flag.String("addr", "", "host:port of the gRPC server")
 	method := flag.String("method", "", "fully-qualified method, pkg.Service/Method")
 	reqMsg := flag.String("request-msg", "", "fully-qualified request message type, e.g. oteldemo.ConvertCurrencyRequest")
@@ -55,14 +58,14 @@ func main() {
 		fmt.Fprintln(os.Stderr, "-request-msg, -import-path and -proto are required unless -raw-hex is given")
 		os.Exit(2)
 	default:
-		msg, err = encode(*protoDir, *protoFile, *reqMsg, *body)
+		msg, err = encode(ctx, *protoDir, *protoFile, *reqMsg, *body)
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "encode request: %v\n", err)
 			os.Exit(2)
 		}
 	}
 
-	v, err := h2probe.Probe(context.Background(), *addr, *method, msg, *timeout, nil)
+	v, err := h2probe.Probe(ctx, *addr, *method, msg, *timeout, nil)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "probe: %v\n", err)
 		os.Exit(2)
@@ -77,8 +80,8 @@ func main() {
 // look like a streaming verdict. The message type must be stated: `protoc --encode` needs it, and
 // guessing it from the method name is exactly the sort of inference that produces confident
 // nonsense.
-func encode(protoDir, protoFile, reqMsg, body string) ([]byte, error) {
-	cmd := exec.CommandContext(context.Background(), "protoc", "--proto_path="+protoDir, "--encode="+reqMsg, protoFile)
+func encode(ctx context.Context, protoDir, protoFile, reqMsg, body string) ([]byte, error) {
+	cmd := exec.CommandContext(ctx, "protoc", "--proto_path="+protoDir, "--encode="+reqMsg, protoFile)
 	cmd.Stdin = strings.NewReader(body)
 	var out, errb bytes.Buffer
 	cmd.Stdout = &out

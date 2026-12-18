@@ -1,6 +1,7 @@
 package gate
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -188,14 +189,14 @@ func (t *Topology) EntryPointByName(name string) (EntryPoint, error) {
 
 // ResolveAddr turns a service declaration into a dialable host:port, resolving an
 // ephemeral Docker port when the service is declared by container.
-func (s Service) ResolveAddr() (string, error) {
+func (s Service) ResolveAddr(ctx context.Context) (string, error) {
 	if s.Addr != "" {
 		return s.Addr, nil
 	}
 	if s.Container == "" || s.Port == "" {
 		return "", fmt.Errorf("service declares neither addr nor container+port")
 	}
-	out, err := runCmd("docker", "port", s.Container, s.Port)
+	out, err := runCmd(ctx, "docker", "port", s.Container, s.Port)
 	if err != nil || out == "" {
 		return "", fmt.Errorf("cannot resolve %s %s: is it running?", s.Container, s.Port)
 	}

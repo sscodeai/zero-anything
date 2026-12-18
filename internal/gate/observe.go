@@ -96,7 +96,7 @@ type CartItem struct {
 // The journal is delimited per case by a marker the READER writes, because a shared
 // append-only file plus truncation lets the previous case's in-flight call land inside
 // this one's window (see journal.go).
-func Observe(topo *Topology, ch Chain, req Request) (Observation, error) {
+func Observe(ctx context.Context, topo *Topology, ch Chain, req Request) (Observation, error) {
 	obs := Observation{CaseID: req.ID}
 
 	// Establish the pre-condition. The generic path uses declared setup steps; the
@@ -104,16 +104,16 @@ func Observe(topo *Topology, ch Chain, req Request) (Observation, error) {
 	// the generic shape.
 	if len(req.Setup) > 0 {
 		for _, st := range req.Setup {
-			if err := runSetup(topo, st); err != nil {
+			if err := runSetup(ctx, topo, st); err != nil {
 				return obs, fmt.Errorf("setup %s %s: %w", st.Service, st.Method, err)
 			}
 		}
 	} else if req.UserID != "" || len(req.CartItems) > 0 {
-		if err := resetCart(ch, req.UserID); err != nil {
+		if err := resetCart(ctx, ch, req.UserID); err != nil {
 			return obs, fmt.Errorf("reset cart: %w", err)
 		}
 		for _, it := range req.CartItems {
-			if err := addItem(ch, req.UserID, it); err != nil {
+			if err := addItem(ctx, ch, req.UserID, it); err != nil {
 				return obs, fmt.Errorf("add item %s: %w", it.ProductID, err)
 			}
 		}
@@ -121,11 +121,11 @@ func Observe(topo *Topology, ch Chain, req Request) (Observation, error) {
 
 	// Anything the chain publishes to Kafka is only attributable to this case if we
 	// know where the topic stood before the call.
-	kafkaBefore := kafkaOffset(ch)
+	kafkaBefore := kafkaOffset(ctx, ch)
 
 	// Consumer progress is snapshotted too: a message that was published and never applied is
 	// invisible to every other surface.
-	consumerBefore := consumerOffsets(topo)
+	consumerBefore := consumerOffsets(ctx, topo)
 
 	// Delimit this case's outbound records.
 	if err := writeCaseMarker(ch.JournalPath, req.ID); err != nil {
@@ -139,12 +139,12 @@ func Observe(topo *Topology, ch Chain, req Request) (Observation, error) {
 	for _, c := range calls {
 		if len(c.setup) > 0 {
 			for _, st := range c.setup {
-				if err := runSetup(topo, st); err != nil {
+				if err := runSetup(ctx, topo, st); err != nil {
 					return obs, fmt.Errorf("step %s setup %s %s: %w", c.name, st.Service, st.Method, err)
 				}
 			}
 		}
-		ep, epSvc, epAddr, err := resolveEntry(topo, c.entryPoint)
+		ep, epSvc, epAddr, err := resolveEntry(ctx, topo, c.entryPoint)
 		if err != nil {
 			return obs, err
 		}
@@ -153,9 +153,9 @@ func Observe(topo *Topology, ch Chain, req Request) (Observation, error) {
 		var callErr error
 		switch ep.Transport {
 		case "", "grpc":
-			resp, callErr = callGRPC(epSvc, epAddr, ep.Method, c.body)
+			resp, callErr = callGRPC(ctx, epSvc, epAddr, ep.Method, c.body)
 		case "http":
-			resp, callErr = callHTTP(epAddr, ep.Method, c.body)
+			resp, callErr = callHTTP(ctx, epAddr, ep.Method, c.body)
 		default:
 			return obs, fmt.Errorf("entry point %q has unknown transport %q", ep.Name, ep.Transport)
 		}
@@ -183,13 +183,13 @@ func Observe(topo *Topology, ch Chain, req Request) (Observation, error) {
 	obs.Signals = append(obs.Signals, readCaseSignals(ch.JournalPath, req.ID)...)
 
 	// Signal 3: messages on the declared topics.
-	if s, ok := kafkaAfter(ch, kafkaBefore); ok {
+	if s, ok := kafkaAfter(ctx, ch, kafkaBefore); ok {
 		obs.Signals = append(obs.Signals, s)
 	}
 
 	// Signal 5: whether the declared consumer groups APPLIED what was published. This is the
 	// only surface that separates "sent" from "processed".
-	obs.Signals = append(obs.Signals, consumerSignals(topo, consumerBefore)...)
+	obs.Signals = append(obs.Signals, consumerSignals(ctx, topo, consumerBefore)...)
 
 	// Signal 4: what the call PERSISTED. Responses and messages describe what the
 	// system said; only this describes what it wrote. A repartition is exactly the
@@ -199,7 +199,7 @@ func Observe(topo *Topology, ch Chain, req Request) (Observation, error) {
 		userForState = payloadUserID(req.lastBody())
 	}
 	if len(topo.State) > 0 {
-		obs.Signals = append(obs.Signals, stateSignals(topo, userForState)...)
+		obs.Signals = append(obs.Signals, stateSignals(ctx, topo, userForState)...)
 	}
 
 	sort.Slice(obs.Signals, func(i, j int) bool {
@@ -262,7 +262,7 @@ func (r Request) lastBody() json.RawMessage {
 }
 
 // resolveEntry turns an entry-point name into everything needed to call it.
-func resolveEntry(topo *Topology, name string) (EntryPoint, Service, string, error) {
+func resolveEntry(ctx context.Context, topo *Topology, name string) (EntryPoint, Service, string, error) {
 	ep, err := topo.EntryPointByName(name)
 	if err != nil {
 		return EntryPoint{}, Service{}, "", err
@@ -271,7 +271,7 @@ func resolveEntry(topo *Topology, name string) (EntryPoint, Service, string, err
 	if !ok {
 		return EntryPoint{}, Service{}, "", fmt.Errorf("entry point %q names unknown service %q", ep.Name, ep.Service)
 	}
-	epAddr, err := epSvc.ResolveAddr()
+	epAddr, err := epSvc.ResolveAddr(ctx)
 	if err != nil {
 		return EntryPoint{}, Service{}, "", fmt.Errorf("resolve entry point %s: %w", ep.Name, err)
 	}
@@ -294,8 +294,8 @@ func canonicalErr(err error) string {
 	return strings.Join(keep, " | ")
 }
 
-func grpcurl(args ...string) ([]byte, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+func grpcurl(ctx context.Context, args ...string) ([]byte, error) {
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "grpcurl", args...)
 	var out, errb bytes.Buffer
@@ -311,24 +311,24 @@ func grpcurl(args ...string) ([]byte, error) {
 	return out.Bytes(), nil
 }
 
-func resetCart(ch Chain, userID string) error {
-	_, err := grpcurl("-plaintext", "-import-path", protoDir, "-proto", "demo.proto",
+func resetCart(ctx context.Context, ch Chain, userID string) error {
+	_, err := grpcurl(ctx, "-plaintext", "-import-path", protoDir, "-proto", "demo.proto",
 		"-d", fmt.Sprintf(`{"userId":%q}`, userID),
 		ch.Cart, "oteldemo.CartService/EmptyCart")
 	return err
 }
 
-func addItem(ch Chain, userID string, it CartItem) error {
+func addItem(ctx context.Context, ch Chain, userID string, it CartItem) error {
 	payload := fmt.Sprintf(`{"userId":%q,"item":{"productId":%q,"quantity":%d}}`,
 		userID, it.ProductID, it.Quantity)
-	_, err := grpcurl("-plaintext", "-import-path", protoDir, "-proto", "demo.proto",
+	_, err := grpcurl(ctx, "-plaintext", "-import-path", protoDir, "-proto", "demo.proto",
 		"-d", payload, ch.Cart, "oteldemo.CartService/AddItem")
 	return err
 }
 
 // kafkaOffset reads the current end offset of the order-events topic.
-func kafkaOffset(ch Chain) int64 {
-	out, err := runCmd("docker", "exec", ch.KafkaCtr,
+func kafkaOffset(ctx context.Context, ch Chain) int64 {
+	out, err := runCmd(ctx, "docker", "exec", ch.KafkaCtr,
 		"/opt/kafka/bin/kafka-get-offsets.sh",
 		"--bootstrap-server", "kafka:9092",
 		"--topic", ch.KafkaTopic)
@@ -350,7 +350,7 @@ func kafkaOffset(ch Chain) int64 {
 }
 
 // kafkaAfter consumes exactly one message if the topic advanced past before.
-func kafkaAfter(ch Chain, before int64) (Signal, bool) {
+func kafkaAfter(ctx context.Context, ch Chain, before int64) (Signal, bool) {
 	if before < 0 {
 		return Signal{}, false
 	}
@@ -361,7 +361,7 @@ func kafkaAfter(ch Chain, before int64) (Signal, bool) {
 	// topology is inconsistent rather than the broker being behind.
 	var after int64
 	for attempt := 0; attempt < 10; attempt++ {
-		after = kafkaOffset(ch)
+		after = kafkaOffset(ctx, ch)
 		if after > before {
 			break
 		}
@@ -376,7 +376,7 @@ func kafkaAfter(ch Chain, before int64) (Signal, bool) {
 	// would work only if the case wrote exactly one message, and would silently return a
 	// different message if a case ever wrote two.
 	for attempt := 0; attempt < 3; attempt++ {
-		if s, ok := readKafkaAt(ch, before); ok {
+		if s, ok := readKafkaAt(ctx, ch, before); ok {
 			return s, true
 		}
 		time.Sleep(2 * time.Second)
@@ -385,8 +385,8 @@ func kafkaAfter(ch Chain, before int64) (Signal, bool) {
 }
 
 // readKafkaAt reads exactly one message at the given offset.
-func readKafkaAt(ch Chain, offset int64) (Signal, bool) {
-	ctx, cancel := context.WithTimeout(context.Background(), 40*time.Second)
+func readKafkaAt(ctx context.Context, ch Chain, offset int64) (Signal, bool) {
+	ctx, cancel := context.WithTimeout(ctx, 40*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "docker", "exec", ch.KafkaCtr,
 		"/opt/kafka/bin/kafka-console-consumer.sh",

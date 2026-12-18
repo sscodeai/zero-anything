@@ -14,14 +14,14 @@ import (
 // chainFromTopology builds the runtime view the observation code needs. Every address
 // comes from the topology declaration, so gating a different system is a file change,
 // not a code change.
-func chainFromTopology(topo *Topology, journalPath string) (Chain, error) {
+func chainFromTopology(ctx context.Context, topo *Topology, journalPath string) (Chain, error) {
 	ch := Chain{JournalPath: journalPath}
 
 	// The cart service is only needed by the legacy case shape, which resets and
 	// fills a cart before driving PlaceOrder. A topology without a `cart` service
 	// simply cannot use that shape, and the generic `setup` steps are used instead.
 	if svc, ok := topo.Services["cart"]; ok {
-		addr, err := svc.ResolveAddr()
+		addr, err := svc.ResolveAddr(ctx)
 		if err != nil {
 			return ch, fmt.Errorf("cart: %w", err)
 		}
@@ -36,7 +36,7 @@ func chainFromTopology(topo *Topology, journalPath string) (Chain, error) {
 	// whose entry point is down should fail at the front door, not mid-case.
 	for _, ep := range topo.EntryPoints {
 		svc := topo.Services[ep.Service]
-		if _, err := svc.ResolveAddr(); err != nil {
+		if _, err := svc.ResolveAddr(ctx); err != nil {
 			return ch, fmt.Errorf("entry point %q (%s): %w", ep.Name, ep.Service, err)
 		}
 	}
@@ -105,7 +105,7 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 
-	ch, err := chainFromTopology(topo, jp)
+	ch, err := chainFromTopology(ctx, topo, jp)
 	if err != nil {
 		writef(stderr, "resolve topology: %v\n", err)
 		return 2
@@ -126,7 +126,7 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		//
 		// The warm-up is not recorded and not compared; it exists so case 1 is measured
 		// in the same steady state as case 2 and 3.
-		if _, err := Observe(topo, ch, cases[0]); err != nil {
+		if _, err := Observe(ctx, topo, ch, cases[0]); err != nil {
 			writef(stderr, "warm-up failed: %v\n", err)
 			return 3
 		}
@@ -134,7 +134,7 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 
 		var obs []Observation
 		for _, c := range cases {
-			o, err := Observe(topo, ch, c)
+			o, err := Observe(ctx, topo, ch, c)
 			if err != nil {
 				writef(stderr, "case %s: %v\n", c.ID, err)
 				return 3
@@ -146,7 +146,7 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 			// a thin baseline would blame the candidate for the rest of its life.
 			if missing := thinSurfaces([]Observation{o}, required); len(missing) > 0 {
 				writef(stdout, "case %s recorded thin (%v); retrying once\n", c.ID, missing)
-				if o2, err := Observe(topo, ch, c); err == nil {
+				if o2, err := Observe(ctx, topo, ch, c); err == nil {
 					o = o2
 				}
 			}
@@ -215,7 +215,7 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	// Same warm-up as the record path, for the same reason: case 1 must be measured in
 	// the steady state its baseline was recorded in, not while connections are being
 	// established.
-	if _, err := Observe(topo, ch, cases[0]); err != nil {
+	if _, err := Observe(ctx, topo, ch, cases[0]); err != nil {
 		writef(stderr, "warm-up failed: %v\n", err)
 		return 3
 	}
@@ -226,7 +226,7 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 			writef(stderr, "case %s has no baseline\n", c.ID)
 			return 2
 		}
-		cand, err := Observe(topo, ch, c)
+		cand, err := Observe(ctx, topo, ch, c)
 		if err != nil {
 			writef(stderr, "case %s: %v\n", c.ID, err)
 			return 3
