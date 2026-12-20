@@ -10,7 +10,7 @@
 set -euo pipefail
 
 Z="$(cd "$(dirname "$0")/.." && pwd)"
-cd "$Z"
+cd "$Z" || exit 1
 
 LOCK="$Z/docs/standards/skills.lock"
 SKILLS_DIR="$Z/.agents/skills"
@@ -38,8 +38,8 @@ upstream_head() {
 }
 
 check_pins() {
-  local drifted=0 name repo rev path head
-  while IFS=$'\t' read -r name repo rev path; do
+  local drifted=0 name repo rev head
+  while IFS=$'\t' read -r name repo rev _; do
     [ -n "$name" ] || continue
     head="$(upstream_head "$repo" || true)"
     [ -n "$head" ] || die "cannot reach $repo"

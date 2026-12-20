@@ -28,6 +28,12 @@ jobs:
             exit 1
           fi
 
+      - name: shellcheck
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y shellcheck
+          shellcheck -S warning scripts/*.sh
+
       - name: vet
         run: go vet ./...
 

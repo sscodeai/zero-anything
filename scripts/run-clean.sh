@@ -5,7 +5,7 @@ export ZA_ROOT="$Z"
 # must be green. A single FAIL here means the gate has a false positive.
 set -u
 export PATH=/srv/hermes/tools/bin:$PATH
-cd "$(cd "$(dirname "$0")/.." && pwd)"
+cd "$(cd "$(dirname "$0")/.." && pwd)" || exit 1
 
 rm -f journal/journal.jsonl
 touch journal/journal.jsonl

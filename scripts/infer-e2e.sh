@@ -16,7 +16,7 @@
 set -uo pipefail
 Z="$(cd "$(dirname "$0")/.." && pwd)"
 export PATH="/srv/hermes/tools/bin:$PATH"
-cd "$Z"
+cd "$Z" || exit 1
 
 PROTO=inferred.proto
 OUT=/tmp/za-infer-e2e
@@ -116,7 +116,7 @@ bash scripts/scaffold-multi.sh "$OUT" "$PROTO" "$PORT" 2>&1 | sed 's/^/    /'
 [ -x "$OUT/svc-bin" ] || fail "no binary was produced"
 
 echo "[5] the generated project serves"
-cd "$OUT"
+cd "$OUT" || exit 1
 "$OUT/svc-bin" -f etc/service.yaml > serve.log 2>&1 &
 pid=$!
 trap 'kill $pid 2>/dev/null' EXIT

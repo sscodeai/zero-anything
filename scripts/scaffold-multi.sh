@@ -18,7 +18,6 @@
 # Requirement: a literal `protoc` on PATH. goctl shells out to it and buf 1.76 has no protoc
 # subcommand, so tools/protoc-unroot.sh installs one without root.
 set -uo pipefail
-Z="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="${1:?usage: scaffold-multi.sh <out-dir> <proto> [port]}"
 PROTO="${2:?usage: scaffold-multi.sh <out-dir> <proto> [port]}"
 PORT="${3:-18080}"
@@ -36,7 +35,7 @@ export PATH="/srv/hermes/tools/bin:$PATH"
 command -v protoc >/dev/null || { echo "protoc missing — run scripts/protoc-unroot.sh" >&2; exit 2; }
 command -v goctl  >/dev/null || { echo "goctl missing — run make tools" >&2; exit 2; }
 
-rm -rf "$OUT"; mkdir -p "$OUT"; cd "$OUT"
+rm -rf "$OUT"; mkdir -p "$OUT"; cd "$OUT" || exit 1
 cp "$PROTO" demo.proto
 printf 'module scaffold\n\ngo 1.21\n' > go.mod
 

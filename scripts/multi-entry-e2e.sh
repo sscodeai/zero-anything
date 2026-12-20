@@ -17,7 +17,7 @@
 set -uo pipefail
 Z="$(cd "$(dirname "$0")/.." && pwd)"
 export PATH="/srv/hermes/tools/bin:$PATH"
-cd "$Z"
+cd "$Z" || exit 1
 
 TOPOLOGY=testdata/topology.json
 NOSTATE=/tmp/za-topo-nostate.json
@@ -35,12 +35,10 @@ fail() { echo "FAIL: $*" >&2; exit 1; }
 bash scripts/up-grpc-doubles.sh >/dev/null 2>&1
 for c in cart currency payment; do
   for _ in $(seq 1 20); do
-    docker inspect "$c" --format '{{range .Mounts}}{{.Destination}} {{end}}' 2>/dev/null \
-      | grep -q /journal && break
+    grep -q /journal < <(docker inspect "$c" --format '{{range .Mounts}}{{.Destination}} {{end}}' 2>/dev/null) && break
     sleep 1
   done
-  docker inspect "$c" --format '{{range .Mounts}}{{.Destination}} {{end}}' 2>/dev/null \
-    | grep -q /journal || { echo "FAIL: $c has no /journal mount — doubles are not recording" >&2; exit 2; }
+  grep -q /journal < <(docker inspect "$c" --format '{{range .Mounts}}{{.Destination}} {{end}}' 2>/dev/null) || { echo "FAIL: $c has no /journal mount — doubles are not recording" >&2; exit 2; }
 done
 
 echo "[0] topology without the state surface"

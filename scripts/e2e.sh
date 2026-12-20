@@ -11,7 +11,7 @@ Z="$(cd "$(dirname "$0")/.." && pwd)"
 # something that never read its source.
 set -u
 export PATH=/srv/hermes/tools/bin:$PATH
-cd "$(cd "$(dirname "$0")/.." && pwd)"
+cd "$(cd "$(dirname "$0")/.." && pwd)" || exit 1
 
 ok=0
 fail=0

@@ -22,7 +22,7 @@
 # Usage: fill-checkout.sh [feedback-file]
 set -u
 Z="$(cd "$(dirname "$0")/.." && pwd)"
-cd "$Z"
+cd "$Z" || exit 1
 
 # pi resolves apiKey: "$OPENCODE_GO_API_KEY" at runtime, and a non-interactive shell does
 # not inherit it. Load it here; without this the run dies instantly with "No API key found
@@ -121,7 +121,7 @@ echo "invoking pi ..."
 
 # --print keeps it non-interactive; the run is bounded by a timeout because a stuck turn
 # would otherwise block the loop forever with no output to diagnose.
-cd "$Z"
+cd "$Z" || exit 1
 LOG="$Z/out/migrate/fill-$(date +%Y%m%d-%H%M%S).log"
 timeout 1500 pi --print "$(cat "$PROMPT_FILE")" > "$LOG" 2>&1
 rc=$?

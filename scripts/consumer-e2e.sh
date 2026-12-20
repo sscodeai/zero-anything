@@ -19,7 +19,7 @@
 set -uo pipefail
 Z="$(cd "$(dirname "$0")/.." && pwd)"
 export PATH="/srv/hermes/tools/bin:$PATH"
-cd "$Z"
+cd "$Z" || exit 1
 
 TOPO=testdata/topology.json
 BASE=out/baseline-cons.json
@@ -38,12 +38,10 @@ fresh_journal() {
 bash scripts/up-grpc-doubles.sh >/dev/null 2>&1
 for c in cart currency payment; do
   for _ in $(seq 1 20); do
-    docker inspect "$c" --format '{{range .Mounts}}{{.Destination}} {{end}}' 2>/dev/null \
-      | grep -q /journal && break
+    grep -q /journal < <(docker inspect "$c" --format '{{range .Mounts}}{{.Destination}} {{end}}' 2>/dev/null) && break
     sleep 1
   done
-  docker inspect "$c" --format '{{range .Mounts}}{{.Destination}} {{end}}' 2>/dev/null \
-    | grep -q /journal || { echo "FAIL: $c has no /journal mount — doubles are not recording" >&2; exit 2; }
+  grep -q /journal < <(docker inspect "$c" --format '{{range .Mounts}}{{.Destination}} {{end}}' 2>/dev/null) || { echo "FAIL: $c has no /journal mount — doubles are not recording" >&2; exit 2; }
 done
 
 echo "[0] preconditions"
@@ -54,7 +52,7 @@ for p in sys.argv[1:]:
     out.extend(json.load(open(p)))
 json.dump(out, open('/tmp/za-cases-all.json', 'w'), indent=2)
 PYEOF
-docker ps --format '{{.Names}}' | grep -qx accounting   || fail "accounting container is not running (scripts/up-consumer.sh)"
+grep -qx accounting < <(docker ps --format '{{.Names}}')   || fail "accounting container is not running (scripts/up-consumer.sh)"
 # The topic and the consumer group are not durable across a chain rebuild (acceptance
 # recreates kafka), so bring them up rather than assuming. A missing topic makes the group have
 # no row at all, which reads as "consumer broken" instead of "consumer never started".

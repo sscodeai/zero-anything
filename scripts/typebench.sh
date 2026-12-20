@@ -13,7 +13,7 @@
 set -uo pipefail
 Z="$(cd "$(dirname "$0")/.." && pwd)"
 export PATH="/srv/hermes/tools/bin:$PATH"
-cd "$Z"
+cd "$Z" || exit 1
 
 SITE="${HERMES_SITE_PACKAGES:-/srv/hermes/.hermes/hermes-agent/venv/lib/python3.11/site-packages}"
 if [ ! -d "$SITE/google/api" ]; then
@@ -32,21 +32,23 @@ WKT=$(ls -d /srv/hermes/go/pkg/mod/github.com/bufbuild/protocompile@*/wellknowni
 
 WORK=/tmp/za-typebench-corpus
 rm -rf "$WORK"; mkdir -p "$WORK"
-cp -r "$SITE/google" "$WORK/"
+cp -R "$SITE/google" "$WORK/"
 
+files=()
 n=0
-for f in $(find "$WORK/google" -name "*.proto"); do
+while IFS= read -r f; do
   if ! protoc --proto_path="$WORK" --proto_path="$WKT" --descriptor_set_out=/dev/null "$f" 2>/dev/null; then
     echo "FAIL: cannot compile $f" >&2
     exit 2
   fi
+  files+=("$f")
   n=$((n+1))
-done
+done < <(find "$WORK/google" -name "*.proto")
 echo "corpus: $n proto file(s) compile individually"
 
 protoc --proto_path="$WORK" --proto_path="$WKT" --include_imports \
   --descriptor_set_out="$WORK/corpus.desc" \
-  $(find "$WORK/google" -name "*.proto" | tr '\n' ' ') || {
+  "${files[@]}" || {
     echo "FAIL: could not build the combined descriptor" >&2; exit 2; }
 echo "descriptor: $(wc -c < "$WORK/corpus.desc") bytes"
 

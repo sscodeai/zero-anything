@@ -11,7 +11,7 @@ TOOLS=/srv/hermes/tools
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
 
-cd "$TMP"
+cd "$TMP" || exit 1
 apt-get download protobuf-compiler libprotoc32 libprotobuf32 2>&1 | grep -E "^Get|E:" || true
 
 for deb in *.deb; do

@@ -7,7 +7,7 @@ set -u
 Z="$(cd "$(dirname "$0")/.." && pwd)"
 export ZA_ROOT="$Z"
 export DEMO_VERSION=3.1.0
-cd "$Z/opentelemetry-demo"
+cd "$Z/opentelemetry-demo" || exit 1
 
 # The overlay list must match every other bring-up script. Missing grpc-doubles here is not
 # harmless: the cart/currency/payment containers get recreated WITHOUT the journaling

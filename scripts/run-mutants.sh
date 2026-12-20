@@ -16,7 +16,7 @@ export ZA_ROOT="$Z"
 # running is a harness failure, not a verdict.
 set -u
 export PATH=/srv/hermes/tools/bin:$PATH
-cd "$(cd "$(dirname "$0")/.." && pwd)"
+cd "$(cd "$(dirname "$0")/.." && pwd)" || exit 1
 
 start_doubles () {
   local qmut="$1" mmut="$2"
