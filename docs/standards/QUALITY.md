@@ -59,6 +59,10 @@ coverage floors in `scripts/cover-gate.sh`, uploads the coverage artifact, runs
 govulncheck v1.11.0, and verifies `go mod tidy -diff`. The gate job runs the
 Docker-backed acceptance, repartition, and infer proofs unchanged.
 
+- `proto` job runs `buf lint` (with the documented upstream-contract exceptions in
+  `services/checkout/buf.yaml`) and `buf generate`, then fails on any diff under
+  `services/checkout/gen`.
+
 The Go toolchain comes from `go.mod` (`go 1.26.12`). Do not pin a separate version
 in CI.
 
