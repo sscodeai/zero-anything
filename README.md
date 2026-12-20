@@ -15,6 +15,11 @@ call, without invalidating the result.
 
 Everything below is measured on a running system, not asserted.
 
+See [CONTRIBUTING.md](CONTRIBUTING.md) for development workflow,
+[SECURITY.md](SECURITY.md) for vulnerability reporting, and
+[docs/standards/QUALITY.md](docs/standards/QUALITY.md) for the quality rules and
+agent standards.
+
 ## Status
 
 | Capability | State | Evidence |
