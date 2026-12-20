@@ -32,6 +32,7 @@ automated remain review questions in the PR template or AI review.
 | Subprocess and request context | golang-context, golang-cli | noctx |
 | HTTP body lifecycle | golang-concurrency | bodyclose |
 | Spelling | golang-documentation | misspell |
+| Exported doc comments | golang-documentation | revive (`exported` rule) |
 | Dependency drift | golang-dependency-management | `make tidy-check` |
 | Known vulnerabilities | golang-dependency-management, golang-security | `make vuln` |
 | Race safety | golang-concurrency, golang-testing | `make test-race` |
