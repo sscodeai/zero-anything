@@ -86,7 +86,7 @@ func Load(path string) ([]Observation, error) {
 // float32 and a float64 are indistinguishable in JSON and both appear in real APIs.
 var numericCandidates = []string{"int32", "int64", "uint32", "uint64", "float", "double"}
 
-// decide is the exported entry point: narrow a numeric field's type from its observed values.
+// Decide is the exported entry point: narrow a numeric field's type from its observed values.
 // The second return value is false when the field cannot be a numeric decision at all (no raw
 // values), which is different from "undecided" — the caller should keep its own type in that
 // case.

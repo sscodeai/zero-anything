@@ -41,6 +41,7 @@ func (c *CartItem) UnmarshalJSON(b []byte) error {
 	return nil
 }
 
+// Address is the shipping address accepted by the original services.
 type Address struct {
 	StreetAddress string `json:"street_address"`
 	City          string `json:"city"`
@@ -49,6 +50,7 @@ type Address struct {
 	ZipCode       string `json:"zip_code"`
 }
 
+// UnmarshalJSON accepts both snake_case and camelCase spellings of the address keys.
 func (a *Address) UnmarshalJSON(b []byte) error {
 	type plain struct {
 		StreetSnake string `json:"street_address"`
@@ -71,26 +73,31 @@ func (a *Address) UnmarshalJSON(b []byte) error {
 	return nil
 }
 
+// GetQuoteRequest is the request body of the legacy quote endpoint.
 type GetQuoteRequest struct {
 	Items   []CartItem `json:"items"`
 	Address *Address   `json:"address"`
 }
 
+// Money is the JSON money representation shared with the PHP and Rust services.
 type Money struct {
 	CurrencyCode string `json:"currency_code"`
 	Units        uint64 `json:"units"`
 	Nanos        uint32 `json:"nanos"`
 }
 
+// GetQuoteResponse is the quote response carrying the cost in USD.
 type GetQuoteResponse struct {
 	CostUSD *Money `json:"cost_usd"`
 }
 
+// ShipOrderRequest is the request body of the legacy ship-order endpoint.
 type ShipOrderRequest struct {
 	Address *Address   `json:"address"`
 	Items   []CartItem `json:"items"`
 }
 
+// ShipOrderResponse is the ship-order response carrying the tracking id.
 type ShipOrderResponse struct {
 	TrackingID string `json:"tracking_id"`
 }
@@ -102,6 +109,7 @@ type Logistics struct {
 	cfg config.Config
 }
 
+// NewLogistics constructs the merged service from the configured service context.
 func NewLogistics(svc *svc.ServiceContext) *Logistics {
 	return &Logistics{cfg: svc.Config}
 }

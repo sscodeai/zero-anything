@@ -75,14 +75,16 @@ type CartDouble struct {
 	mutate Mutation
 }
 
+// AddItem forwards an AddItem call and journals its argument and reply.
 func (d *CartDouble) AddItem(ctx context.Context, req *pb.AddItemRequest) (*pb.Empty, error) {
 	resp, err := d.inner.AddItem(ctx, req)
 	d.rec.record("cart", "oteldemo.CartService/AddItem", req, resp)
 	return resp, err
 }
 
-// CancelPattern is the defect class the HTTP doubles cannot express: the call happens,
-// the caller sees a perfectly normal result, and only the ARGUMENT differs.
+// GetCart forwards a GetCart call and journals it. The MutationCartWrongArgs path is
+// the defect class the HTTP doubles cannot express: the call happens, the caller sees
+// a perfectly normal result, and only the ARGUMENT differs.
 //
 // Concretely: the double rewrites the outgoing userId on a GetCart call, so the
 // upstream answers for a different user, while the double returns the response it got.
@@ -103,6 +105,8 @@ func (d *CartDouble) GetCart(ctx context.Context, req *pb.GetCartRequest) (*pb.C
 	return resp, err
 }
 
+// EmptyCart forwards an EmptyCart call and journals it. MutationCartKeepItemsAfterOrder
+// records the call without clearing the upstream cart so the state surface can see it.
 func (d *CartDouble) EmptyCart(ctx context.Context, req *pb.EmptyCartRequest) (*pb.Empty, error) {
 	if d.mutate == MutationCartKeepItemsAfterOrder {
 		// The defect this surface exists for: the order completes, the response is
@@ -126,12 +130,15 @@ type CurrencyDouble struct {
 	mutate Mutation
 }
 
+// GetSupportedCurrencies forwards the supported-currency query and journals it.
 func (d *CurrencyDouble) GetSupportedCurrencies(ctx context.Context, req *pb.Empty) (*pb.GetSupportedCurrenciesResponse, error) {
 	resp, err := d.inner.GetSupportedCurrencies(ctx, req)
 	d.rec.record("currency", "oteldemo.CurrencyService/GetSupportedCurrencies", req, resp)
 	return resp, err
 }
 
+// Convert forwards a conversion and journals it. MutationCurrencyOffByOne returns an
+// amount one cent short after a successful conversion.
 func (d *CurrencyDouble) Convert(ctx context.Context, req *pb.CurrencyConversionRequest) (*pb.Money, error) {
 	resp, err := d.inner.Convert(ctx, req)
 	if err == nil && resp != nil {
@@ -164,6 +171,7 @@ type PaymentDouble struct {
 	mutate Mutation
 }
 
+// Charge forwards a card charge and journals its argument and reply.
 func (d *PaymentDouble) Charge(ctx context.Context, req *pb.ChargeRequest) (*pb.ChargeResponse, error) {
 	resp, err := d.inner.Charge(ctx, req)
 	d.rec.record("payment", "oteldemo.PaymentService/Charge", req, resp)

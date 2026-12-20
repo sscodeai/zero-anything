@@ -30,14 +30,14 @@ type Decision struct {
 type DecisionKind string
 
 const (
-	// KindSpellingConflict: one logical field arrived under two JSON spellings.
+	// KindSpellingConflict means one logical field arrived under two JSON spellings.
 	KindSpellingConflict DecisionKind = "spelling-conflict"
-	// KindTypeConflict: one field arrived with two JSON kinds (e.g. string and
+	// KindTypeConflict means one field arrived with two JSON kinds (e.g. string and
 	// number for a protobuf int64).
 	KindTypeConflict DecisionKind = "type-conflict"
-	// KindUnclassifiable: the value carried no usable type information.
+	// KindUnclassifiable means the value carried no usable type information.
 	KindUnclassifiable DecisionKind = "unclassifiable"
-	// KindRootNotObject: a body's root was not a JSON object.
+	// KindRootNotObject means a body's root was not a JSON object.
 	KindRootNotObject DecisionKind = "root-not-object"
 )
 
