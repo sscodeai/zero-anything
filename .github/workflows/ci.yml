@@ -73,9 +73,18 @@ jobs:
           cache: true
 
       - name: install tools
+        env:
+          GRPCURL_VERSION: v1.9.4
+          GOCTL_VERSION: v1.11.0
+          PROTOC_GEN_GO_VERSION: v1.36.12
+          PROTOC_GEN_GO_GRPC_VERSION: v1.6.2
         run: |
-          GOBIN=$HOME/tools/bin go install github.com/fullstorydev/grpcurl/cmd/grpcurl@latest
-          GOBIN=$HOME/tools/bin go install github.com/zeromicro/go-zero/tools/goctl@v1.11.0
+          sudo apt-get update
+          sudo apt-get install -y protobuf-compiler
+          GOBIN=$HOME/tools/bin go install "github.com/fullstorydev/grpcurl/cmd/grpcurl@${GRPCURL_VERSION}"
+          GOBIN=$HOME/tools/bin go install "github.com/zeromicro/go-zero/tools/goctl@${GOCTL_VERSION}"
+          GOBIN=$HOME/tools/bin go install "google.golang.org/protobuf/cmd/protoc-gen-go@${PROTOC_GEN_GO_VERSION}"
+          GOBIN=$HOME/tools/bin go install "google.golang.org/grpc/cmd/protoc-gen-go-grpc@${PROTOC_GEN_GO_GRPC_VERSION}"
           echo "$HOME/tools/bin" >> "$GITHUB_PATH"
 
       - name: clone the target system

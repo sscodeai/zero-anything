@@ -6,9 +6,9 @@
 # tried to reach it, the call would fail — which is how we know the merge is real
 # and not just a second copy running alongside.
 set -u
-Z=/srv/hermes/workspaces/zero-target
+Z="$(cd "$(dirname "$0")/.." && pwd)"
 export ZA_ROOT="$Z"
-cd "$Z/opentelemetry-demo"
+cd "$Z/opentelemetry-demo" || exit 1
 export DEMO_VERSION=3.1.0
 
 CGO_ENABLED=0 GOOS=linux go -C "$Z" build -ldflags="-s -w" \
