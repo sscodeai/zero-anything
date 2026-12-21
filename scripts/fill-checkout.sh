@@ -93,6 +93,15 @@ Rules:
    from the repository root and fix any errors before you finish.
 EOF
 
+# The engineering brief is appended before any gate feedback, so explicit prompt
+# rules and feedback retain precedence while generic standards are available.
+if [ -f "$Z/docs/standards/FILLER-BRIEF.md" ]; then
+  {
+    printf '\n'
+    cat "$Z/docs/standards/FILLER-BRIEF.md"
+  } >> "$PROMPT_FILE"
+fi
+
 # The last gate failure, when present, is appended as structured feedback: which surface
 # diverged and the two values. A bare "it failed" gives the agent nothing to act on.
 if [ -n "$FEEDBACK" ] && [ -f "$FEEDBACK" ]; then

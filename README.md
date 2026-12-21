@@ -158,7 +158,7 @@ go install github.com/sscodeai/zero-anything/cmd/za-double@latest
 go install github.com/sscodeai/zero-anything/cmd/za-infer@latest
 ```
 
-Requires Go 1.25+. For `goctl` project generation, install it separately:
+Requires Go 1.26.12+. For `goctl` project generation, install it separately:
 `go install github.com/zeromicro/go-zero/tools/goctl@v1.11.0`.
 
 ## Use
@@ -200,6 +200,7 @@ services/logistics/   the merged Rust-shipping + PHP-quote service
 
 deploy/               compose overlays (kafka, doubles, merged topology)
 scripts/              build, acceptance, mutation, repartition runners
+templates/scaffold/   AGENTS.md, .golangci.yml, Makefile seeded into scaffolded projects
 docs/                 findings and architecture
 testdata/             recorded cases and baselines
 ```

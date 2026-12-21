@@ -18,6 +18,7 @@
 # Requirement: a literal `protoc` on PATH. goctl shells out to it and buf 1.76 has no protoc
 # subcommand, so tools/protoc-unroot.sh installs one without root.
 set -uo pipefail
+Z="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="${1:?usage: scaffold-multi.sh <out-dir> <proto> [port]}"
 PROTO="${2:?usage: scaffold-multi.sh <out-dir> <proto> [port]}"
 PORT="${3:-18080}"
@@ -58,6 +59,13 @@ EOF
 # goctl writes etc/<name>.yaml from the module/service name; normalise to the one we wrote.
 for f in etc/*.yaml; do [ "$f" = "etc/service.yaml" ] || rm -f "$f"; done
 sed -i 's|"etc/[a-z.]*\.yaml"|"etc/service.yaml"|' ./*.go 2>/dev/null || true
+
+# Seed project-level engineering standards so generated projects carry the same
+# quality expectations as this repository.
+if [ -d "$Z/templates/scaffold" ]; then
+  cp -R "$Z/templates/scaffold/." "$OUT/"
+  echo "    seeded project standards (AGENTS.md, .golangci.yml, Makefile)"
+fi
 
 echo "[2] build"
 go mod tidy >/dev/null 2>&1
