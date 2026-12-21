@@ -8,7 +8,12 @@ set -u
 Z="$(cd "$(dirname "$0")/.." && pwd)"
 export ZA_ROOT="$Z"
 export DEMO_VERSION=3.1.0
-cd "$Z/opentelemetry-demo"
+# Compose bind-mounts $Z/journal into several containers. Create it as the runner
+# user with group/other write access first, otherwise Docker creates it root-owned
+# and the gate scripts cannot create journal.jsonl.
+mkdir -p "$Z/journal" || exit 1
+chmod 777 "$Z/journal" || exit 1
+cd "$Z/opentelemetry-demo" || exit 1
 
 exec docker compose \
   -f compose.yaml \

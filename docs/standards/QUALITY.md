@@ -61,6 +61,15 @@ runs the Docker-backed acceptance, repartition, and infer proofs unchanged.
 The Go toolchain comes from `go.mod` (`go 1.26.12`). Do not pin a separate version
 in CI.
 
+## AI review
+
+`.github/workflows/ai-review.yml` runs two advisory Claude Code review jobs on pull
+requests: invariants and quality. It installs the pinned upstream skill pack and
+reads `docs/standards/AI-REVIEW.md`. It requires an `ANTHROPIC_API_KEY` repository
+secret and a connected GitHub app for `anthropics/claude-code-action`; the workflow
+skips its review jobs automatically when the secret is absent. AI review
+complements, and never replaces, `make ci` and the gate job.
+
 ## Baseline and targets
 
 Measured on 2026-12-16 after P1:

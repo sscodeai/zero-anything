@@ -18,7 +18,7 @@ export ZA_ROOT="$Z"
 # than no exemption: it makes a green verdict meaningless.
 set -u
 export PATH=/srv/hermes/tools/bin:$PATH
-cd "$(cd "$(dirname "$0")/.." && pwd)"
+cd "$(cd "$(dirname "$0")/.." && pwd)" || exit 1
 
 ok=0
 fail=0
@@ -40,9 +40,11 @@ docker compose -f opentelemetry-demo/compose.yaml \
 sleep 3
 
 rm -f journal/journal.jsonl; touch journal/journal.jsonl; chmod 666 journal/journal.jsonl
-"$Z/bin/za-gate" --record --cases "$Z/testdata/cases.json" --baseline "$Z/out/baseline-split.json" >/tmp/rp-rec.log 2>&1
-check $?
-note "record baseline: exit=$?"
+"$Z/bin/za-gate" --record --topology "$Z/testdata/topology-original.json" \
+  --cases "$Z/testdata/cases.json" --baseline "$Z/out/baseline-split.json" >/tmp/rp-rec.log 2>&1
+rec_rc=$?
+check "$rec_rc"
+note "record baseline: exit=$rec_rc"
 grep -o "quote POST /getquote" "$Z/out/baseline-split.json" >/dev/null && note "baseline contains the shipping->quote hop (as expected before the merge)"
 
 note ""
@@ -56,7 +58,8 @@ note "shipping entrypoint: $(docker inspect shipping --format '{{json .Config.En
 
 for i in 1 2 3; do
   rm -f journal/journal.jsonl; touch journal/journal.jsonl; chmod 666 journal/journal.jsonl
-  "$Z/bin/za-gate" --check --cases "$Z/testdata/cases.json" --baseline "$Z/out/baseline-split.json" \
+  "$Z/bin/za-gate" --check --topology "$Z/testdata/topology-original.json" \
+    --cases "$Z/testdata/cases.json" --baseline "$Z/out/baseline-split.json" \
     --expected-removals "$Z/expected-removals.json" \
     --verdict "out/v-rp-merged-$i.json" >"/tmp/rp-merged-$i.log" 2>&1
   code=$?
@@ -78,7 +81,8 @@ docker restart shipping >/dev/null 2>&1
 sleep 5
 
 rm -f journal/journal.jsonl; touch journal/journal.jsonl; chmod 666 journal/journal.jsonl
-"$Z/bin/za-gate" --check --cases "$Z/testdata/cases.json" --baseline "$Z/out/baseline-split.json" \
+"$Z/bin/za-gate" --check --topology "$Z/testdata/topology-original.json" \
+  --cases "$Z/testdata/cases.json" --baseline "$Z/out/baseline-split.json" \
   --expected-removals "$Z/expected-removals.json" \
   --verdict out/v-rp-mutant.json >/tmp/rp-mutant.log 2>&1
 code=$?

@@ -1,0 +1,209 @@
+name: AI Review (Claude)
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: claude-review-${{ github.event.pull_request.number }}-${{ github.event_name }}
+  cancel-in-progress: true
+
+jobs:
+  preflight:
+    name: Review - Preflight
+    runs-on: ubuntu-latest
+    outputs:
+      enabled: ${{ steps.check.outputs.enabled }}
+    steps:
+      - name: Check Claude review configuration
+        id: check
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          if [ -n "$ANTHROPIC_API_KEY" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::AI review skipped: ANTHROPIC_API_KEY repository secret is not configured."
+          fi
+
+  invariants:
+    name: Review - Invariants and correctness
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs: preflight
+    if: ${{ needs.preflight.outputs.enabled == 'true' && !endsWith(github.event.pull_request.user.login, '[bot]') }}
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: write
+      actions: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Install pinned Go skills
+        run: bash scripts/skills-sync.sh
+
+      - uses: anthropics/claude-code-action@v1
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          show_full_output: true
+          use_sticky_comment: true
+          track_progress: true
+          sticky_comment_header: "<!-- claude-review-invariants -->"
+          additional_permissions: |
+            actions: read
+          claude_args: >-
+            --allowedTools "mcp__github_inline_comment__create_inline_comment,Bash(gh pr comment:*),Bash(gh pr diff:*),Bash(gh pr view:*)"
+
+          prompt: |
+            REPO: ${{ github.repository }}
+            PR NUMBER: ${{ github.event.pull_request.number }}
+            AUTHOR: ${{ github.event.pull_request.user.login }}
+
+            You are a senior Go engineer reviewing this pull request for zero-anything,
+            focusing on project invariants and correctness.
+
+            Read AGENTS.md, docs/standards/AI-REVIEW.md, and
+            .agents/skills/zero-anything-go/SKILL.md before reviewing. Load the
+            relevant skills from .agents/skills/golang-* for the areas below; project
+            invariants always take precedence over generic skill advice.
+
+            Review this pull request:
+            - Use `gh pr diff` to read the diff.
+            - Use `gh pr view` to read the description and metadata.
+            - Use `mcp__github_inline_comment__create_inline_comment` with
+              `confirmed: true` for every line-specific issue. Include a suggestion
+              block when the fix is a direct 1:1 replacement of the selected lines.
+            - Use `gh pr comment` only for a top-level summary.
+            - Post nothing else. No chat output.
+
+            ## Scope
+
+            - Gate integrity: baselines, the noise mask, expected-removals semantics,
+              acceptance scripts, surface coverage, and the za-gate exit-code contract.
+            - Determinism and generated boundaries: byte-stable emitters, sorted
+              ordering, round-trip fixed points, artifacts under out/, and read-only
+              generated files.
+            - Correctness and safety: error handling, goroutine lifecycle, channel and
+              mutex usage, context propagation, nil and slice-aliasing hazards.
+            - Migration fidelity: filler edits stay in the target logic directory,
+              original service quirks are preserved, and the judge is never weakened.
+
+            ## Priority
+
+            Blocking-first: flag a broken invariant, weakened gate, data race, swallowed
+            error, or behaviour change in a migration candidate even when the fix is
+            non-trivial.
+
+            ## How to report
+
+            Every comment must:
+            1. Name the specific problem, not just its symptom.
+            2. Explain under what conditions it matters or fails.
+            3. Provide a concrete fix or safer pattern.
+
+            Write short, concise comments. Only comment when there is a specific issue.
+            Do not praise correct code. Before posting, verify the point was not already
+            raised in an existing review comment.
+
+            Label each comment with its severity:
+            - [BLOCKING] - definite invariant break, bug, data race, or correctness failure.
+            - [IMPORTANT] - significant risk that requires unusual conditions to manifest.
+            - [SUGGESTION] - low-probability defensive improvement.
+
+  quality:
+    name: Review - Quality, tests and security
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs: preflight
+    if: ${{ needs.preflight.outputs.enabled == 'true' && !endsWith(github.event.pull_request.user.login, '[bot]') }}
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: write
+      actions: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Install pinned Go skills
+        run: bash scripts/skills-sync.sh
+
+      - uses: anthropics/claude-code-action@v1
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          show_full_output: true
+          use_sticky_comment: true
+          track_progress: true
+          sticky_comment_header: "<!-- claude-review-quality -->"
+          additional_permissions: |
+            actions: read
+          claude_args: >-
+            --allowedTools "mcp__github_inline_comment__create_inline_comment,Bash(gh pr comment:*),Bash(gh pr diff:*),Bash(gh pr view:*)"
+
+          prompt: |
+            REPO: ${{ github.repository }}
+            PR NUMBER: ${{ github.event.pull_request.number }}
+            AUTHOR: ${{ github.event.pull_request.user.login }}
+
+            You are a senior Go engineer reviewing this pull request for zero-anything,
+            focusing on code quality, tests, security, and dependencies.
+
+            Read AGENTS.md, docs/standards/AI-REVIEW.md, docs/standards/QUALITY.md, and
+            .agents/skills/zero-anything-go/SKILL.md before reviewing. Load the relevant
+            skills from .agents/skills/golang-* for the areas below; project invariants
+            always take precedence over generic skill advice.
+
+            Review this pull request:
+            - Use `gh pr diff` to read the diff.
+            - Use `gh pr view` to read the description and metadata.
+            - Use `mcp__github_inline_comment__create_inline_comment` with
+              `confirmed: true` for every line-specific issue. Include a suggestion
+              block when the fix is a direct 1:1 replacement of the selected lines.
+            - Use `gh pr comment` only for a top-level summary.
+            - Post nothing else. No chat output.
+
+            ## Scope
+
+            - Code style, naming, and documentation: focus on issues linters cannot
+              detect; do not repeat findings that gofmt, go vet, or golangci-lint report.
+            - Tests: new pure logic needs table-driven, golden, fuzz, or race tests that
+              run without Docker; Docker-backed proofs stay separate and intact.
+            - Security and dependencies: no secrets, private IPs, or PII; new
+              dependencies or tooling are justified and minimal; do not widen lint
+              exclusions or remove CI checks without rationale.
+            - Go-zero conventions: zrpc/rest layout, generated file boundaries, and
+              configuration in etc/*.yaml.
+            - Observability and modernization only when the gap is material.
+
+            ## Priority
+
+            - Security and dependency risks are blocking-first.
+            - Missing tests on new exported or pure logic are important.
+            - Style, naming, documentation, observability, and modernization findings
+              are suggestion-first.
+
+            ## How to report
+
+            Every comment must:
+            1. Name the specific problem, not just its symptom.
+            2. Explain why it matters or when it fails.
+            3. Provide a concrete fix or example.
+
+            Write short, concise comments. Only comment when there is a specific issue.
+            Do not praise correct code. Before posting, verify the point was not already
+            raised in an existing review comment.
+
+            Label each comment with its severity:
+            - [BLOCKING] - exploitable vulnerability or high-risk dependency.
+            - [IMPORTANT] - missing test for critical logic or significant quality risk.
+            - [SUGGESTION] - style, naming, documentation, or minor improvement.
