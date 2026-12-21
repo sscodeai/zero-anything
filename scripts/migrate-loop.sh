@@ -13,6 +13,7 @@
 # Each round:
 #   1. FILL     pi reconstructs the logic from the original service (+ last feedback)
 #   2. BUILD    a compile failure is a result, and is fed to the next round
+#   2c. QUALITY advisory lint/vet findings are appended to feedback, never gated
 #   3. DEPLOY   swap in the go-zero service
 #   4. GATE     compare behaviour against the original's baseline
 #   5. FEEDBACK turn the verdict into a compact diff for the next round, or stop on green
@@ -89,6 +90,16 @@ for attempt in $(seq 1 "$MAX_ATTEMPTS"); do
     gofmt -w services/checkout/internal/logic/
   fi
 
+  # 2c. QUALITY — advisory findings for the next attempt. This is deliberately
+  # non-blocking and kept out of the gate verdict: style checks must never trade
+  # away observable behaviour fidelity.
+  QUALITY_LOG="$ROUND_DIR/quality-$attempt.txt"
+  : > "$QUALITY_LOG"
+  if command -v golangci-lint >/dev/null 2>&1; then
+    golangci-lint run ./services/checkout/... >> "$QUALITY_LOG" 2>&1 || true
+  fi
+  go vet ./services/checkout/... >> "$QUALITY_LOG" 2>&1 || true
+
   # 3. DEPLOY
   echo "[3] deploy"
   if ! bash "$Z/scripts/build.sh" > "$ROUND_DIR/deploy-$attempt.log" 2>&1; then
@@ -143,6 +154,13 @@ for v in vs:
 open(out, "w").write("\n".join(lines) + "\n")
 print(f"    feedback: {out} ({len(lines)} lines)")
 PY
+  if [ -s "$QUALITY_LOG" ]; then
+    {
+      echo
+      echo "ADVISORY quality findings (non-blocking; apply only if behaviour stays identical):"
+      sed -n '1,20p' "$QUALITY_LOG"
+    } >> "$ROUND_DIR/feedback-$attempt.txt"
+  fi
   sed -n '1,10p' "$ROUND_DIR/feedback-$attempt.txt" | sed 's/^/    /'
   FEEDBACK="$ROUND_DIR/feedback-$attempt.txt"
 done
