@@ -1,6 +1,7 @@
 package gate
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -124,11 +125,11 @@ func TestTopologySurfacesDefaultsAndDeduplicates(t *testing.T) {
 }
 
 func TestServiceResolveAddrUsesLiteralAddress(t *testing.T) {
-	addr, err := (Service{Addr: "127.0.0.1:9000"}).ResolveAddr()
+	addr, err := (Service{Addr: "127.0.0.1:9000"}).ResolveAddr(context.Background())
 	if err != nil || addr != "127.0.0.1:9000" {
 		t.Fatalf("ResolveAddr = %q, %v", addr, err)
 	}
-	if _, err := (Service{}).ResolveAddr(); err == nil {
+	if _, err := (Service{}).ResolveAddr(context.Background()); err == nil {
 		t.Fatal("ResolveAddr with no address succeeded, want error")
 	}
 }
@@ -143,7 +144,7 @@ func TestChainFromTopologyUsesDeclaredAddresses(t *testing.T) {
 		EntryPoints: []EntryPoint{{Name: "main", Service: "entry", Method: "svc/M"}},
 		Kafka:       []Topic{{Name: "orders", Container: "kafka-1", Topic: "orders-topic"}},
 	}
-	ch, err := chainFromTopology(topo, "journal/run.jsonl")
+	ch, err := chainFromTopology(context.Background(), topo, "journal/run.jsonl")
 	if err != nil {
 		t.Fatalf("chainFromTopology: %v", err)
 	}
@@ -158,7 +159,7 @@ func TestChainFromTopologyUsesDeclaredAddresses(t *testing.T) {
 		Services:    map[string]Service{"entry": {Addr: "127.0.0.1:1000"}},
 		EntryPoints: []EntryPoint{{Name: "main", Service: "entry", Method: "svc/M"}},
 	}
-	ch, err = chainFromTopology(noCart, "j")
+	ch, err = chainFromTopology(context.Background(), noCart, "j")
 	if err != nil || ch.Cart != "" || ch.KafkaCtr != "" {
 		t.Fatalf("minimal chain = %+v, %v", ch, err)
 	}
@@ -167,7 +168,7 @@ func TestChainFromTopologyUsesDeclaredAddresses(t *testing.T) {
 		Services:    map[string]Service{"entry": {}},
 		EntryPoints: []EntryPoint{{Name: "main", Service: "entry", Method: "svc/M"}},
 	}
-	if _, err := chainFromTopology(broken, "j"); err == nil {
+	if _, err := chainFromTopology(context.Background(), broken, "j"); err == nil {
 		t.Fatal("unresolvable entry point succeeded, want error")
 	}
 	badCart := &Topology{
@@ -177,7 +178,7 @@ func TestChainFromTopologyUsesDeclaredAddresses(t *testing.T) {
 		},
 		EntryPoints: []EntryPoint{{Name: "main", Service: "entry", Method: "svc/M"}},
 	}
-	if _, err := chainFromTopology(badCart, "j"); err == nil {
+	if _, err := chainFromTopology(context.Background(), badCart, "j"); err == nil {
 		t.Fatal("unresolvable cart succeeded, want error")
 	}
 }

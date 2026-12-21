@@ -8,8 +8,10 @@
 package infer
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"sort"
@@ -58,13 +60,25 @@ func protoInput(res *Result, pkg, goPkg string, streams map[string]protodraft.St
 	return in
 }
 
-func Run() {
+// writef and writeln write to the streams passed to Run. Stream write failures are
+// deliberately ignored: they cannot change the emitted draft or exit code.
+func writef(w io.Writer, format string, args ...any) {
+	_, _ = fmt.Fprintf(w, format, args...)
+}
+
+func writeln(w io.Writer, args ...any) {
+	_, _ = fmt.Fprintln(w, args...)
+}
+
+// Run derives the drafts with explicit arguments and streams and returns the
+// process exit code instead of calling os.Exit from inside the package.
+func Run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	root := ".."
-	if len(os.Args) > 1 && !strings.HasPrefix(os.Args[1], "-") {
-		root = os.Args[1]
+	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
+		root = args[0]
 	}
 	applyReview := false
-	for _, a := range os.Args[1:] {
+	for _, a := range args {
 		if a == "--apply" {
 			applyReview = true
 		}
@@ -72,14 +86,14 @@ func Run() {
 
 	samples, notes := loadSamples(root)
 	for _, n := range notes {
-		fmt.Println("note:", n)
+		writeln(stdout, "note:", n)
 	}
-	fmt.Printf("\nloaded %d sample(s)\n\n", len(samples))
+	writef(stdout, "\nloaded %d sample(s)\n\n", len(samples))
 
 	res, err := Infer(samples)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "infer: %v\n", err)
-		os.Exit(1)
+		writef(stderr, "infer: %v\n", err)
+		return 1
 	}
 
 	// Applying a review must happen BEFORE emission: the whole point of answering
@@ -88,100 +102,101 @@ func Run() {
 		reviewPath := filepath.Join(root, "review.json")
 		b, err := os.ReadFile(reviewPath)
 		if err != nil {
-			fmt.Fprintf(os.Stderr, "read review sheet %s: %v\n", reviewPath, err)
-			os.Exit(1)
+			writef(stderr, "read review sheet %s: %v\n", reviewPath, err)
+			return 1
 		}
 		var review Review
 		if err := json.Unmarshal(b, &review); err != nil {
-			fmt.Fprintf(os.Stderr, "parse review sheet: %v\n", err)
-			os.Exit(1)
+			writef(stderr, "parse review sheet: %v\n", err)
+			return 1
 		}
 		changed, err := res.ApplyReview(review)
 		if err != nil {
-			fmt.Fprintf(os.Stderr, "apply review: %v\n", err)
-			os.Exit(1)
+			writef(stderr, "apply review: %v\n", err)
+			return 1
 		}
-		fmt.Printf("applied review: %d field(s) changed\n", changed)
+		writef(stdout, "applied review: %d field(s) changed\n", changed)
 		for _, a := range review.Answers {
 			if a.Chosen != "" {
-				fmt.Printf("  chose %q for %s %v\n", a.Chosen, a.Kind, a.Evidence)
+				writef(stdout, "  chose %q for %s %v\n", a.Chosen, a.Kind, a.Evidence)
 			}
 		}
-		fmt.Println()
+		writeln(stdout)
 	}
 
 	api := emitAPI(res)
 
 	out := filepath.Join(root, "inferred.api")
 	if err := os.WriteFile(out, []byte(api), 0o644); err != nil {
-		fmt.Fprintf(os.Stderr, "write: %v\n", err)
-		os.Exit(1)
+		writef(stderr, "write: %v\n", err)
+		return 1
 	}
 
 	// A .proto draft from the same observations. The .api path serves REST; a gRPC fleet needs
 	// a proto, and that is the shape a go-zero project is generated from.
 	// Probe every observed gRPC method for streaming before building the draft. One captured
 	// request/response pair cannot distinguish unary from server-streaming; the message count can.
-	streams, streamNotes := collectStreamVerdicts(root, samples)
+	streams, streamNotes := collectStreamVerdicts(ctx, root, samples)
 	for _, n := range streamNotes {
-		fmt.Println("note:", n)
+		writeln(stdout, "note:", n)
 	}
 
 	proto := protodraft.FromSamples(protoInput(res, rootProtoPackage, rootProtoGoPkg, streams))
 	protoPath := filepath.Join(root, "inferred.proto")
 	if err := os.WriteFile(protoPath, []byte(proto.Emit()), 0o644); err != nil {
-		fmt.Fprintf(os.Stderr, "write proto: %v\n", err)
-		os.Exit(1)
+		writef(stderr, "write proto: %v\n", err)
+		return 1
 	}
-	fmt.Printf("\n=== %s ===\n%s", protoPath, proto.Summary())
+	writef(stdout, "\n=== %s ===\n%s", protoPath, proto.Summary())
 
-	fmt.Println("=== inferred types ===")
+	writeln(stdout, "=== inferred types ===")
 	for _, st := range res.Structs {
-		fmt.Printf("type %s {   // %d sample(s)\n", st.Name, st.SampleCount)
+		writef(stdout, "type %s {   // %d sample(s)\n", st.Name, st.SampleCount)
 		for _, f := range st.Fields {
 			opt := ""
 			if f.Optional {
 				opt = "  // optional: present in " +
 					fmt.Sprintf("%d/%d", f.SamplesThatHad, f.SamplesTotal)
 			}
-			fmt.Printf("\t%-24s %-12s%s\n", f.Name, f.Type, opt)
+			writef(stdout, "\t%-24s %-12s%s\n", f.Name, f.Type, opt)
 		}
-		fmt.Println("}")
+		writeln(stdout, "}")
 	}
 
-	fmt.Println("\n=== inferred routes ===")
+	writeln(stdout, "\n=== inferred routes ===")
 	for _, r := range res.Routes {
-		fmt.Printf("  %-28s -> %s / %s\n", r.Name, r.Request, r.Response)
+		writef(stdout, "  %-28s -> %s / %s\n", r.Name, r.Request, r.Response)
 	}
 
 	groups := res.Groups()
 
 	if len(groups) > 0 {
-		fmt.Printf("\n=== %d decision(s) for review ===\n", len(groups))
+		writef(stdout, "\n=== %d decision(s) for review ===\n", len(groups))
 		for i, g := range groups {
-			fmt.Printf("\n[%d] %s  (%d occurrence%s)\n", i+1, g.Kind,
+			writef(stdout, "\n[%d] %s  (%d occurrence%s)\n", i+1, g.Kind,
 				len(g.Occurrences), plural(len(g.Occurrences)))
-			fmt.Printf("    affects: %s\n", strings.Join(g.Occurrences, ", "))
-			fmt.Printf("    question: %s\n", g.Question)
-			fmt.Printf("    proposed: %s\n", g.Proposal)
+			writef(stdout, "    affects: %s\n", strings.Join(g.Occurrences, ", "))
+			writef(stdout, "    question: %s\n", g.Question)
+			writef(stdout, "    proposed: %s\n", g.Proposal)
 			if len(g.Evidence) > 1 {
-				fmt.Printf("    evidence: %s\n", strings.Join(g.Evidence, " | "))
+				writef(stdout, "    evidence: %s\n", strings.Join(g.Evidence, " | "))
 			}
 		}
-		fmt.Printf("\nreview file written; every answer applies to ALL occurrences of its group\n")
+		writef(stdout, "\nreview file written; every answer applies to ALL occurrences of its group\n")
 	}
 
-	fmt.Printf("\nwrote %s (%d bytes)\n", out, len(api))
-	fmt.Printf("structs=%d routes=%d decisions=%d (from %d raw occurrences)\n",
+	writef(stdout, "\nwrote %s (%d bytes)\n", out, len(api))
+	writef(stdout, "structs=%d routes=%d decisions=%d (from %d raw occurrences)\n",
 		len(res.Structs), len(res.Routes), len(groups), len(res.Decisions))
 
 	// Write the review sheet so a human can answer once per group.
 	reviewPath := filepath.Join(root, "review.json")
 	if err := writeReviewSheet(reviewPath, groups); err != nil {
-		fmt.Fprintf(os.Stderr, "write review sheet: %v\n", err)
-		os.Exit(1)
+		writef(stderr, "write review sheet: %v\n", err)
+		return 1
 	}
-	fmt.Printf("review sheet: %s\n", reviewPath)
+	writef(stdout, "review sheet: %s\n", reviewPath)
+	return 0
 }
 
 // writeReviewSheet emits one answerable row per group, pre-filled with the

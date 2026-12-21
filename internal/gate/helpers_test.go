@@ -1,11 +1,13 @@
 package gate
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestDiffLocationParsesDiffLines(t *testing.T) {
@@ -231,20 +233,20 @@ func TestResolveEntryAndRunSetupErrors(t *testing.T) {
 		Services:    map[string]Service{"a": {Addr: "127.0.0.1:1000"}},
 		EntryPoints: []EntryPoint{{Name: "main", Service: "a", Method: "svc/M"}},
 	}
-	ep, svc, addr, err := resolveEntry(topo, "")
+	ep, svc, addr, err := resolveEntry(context.Background(), topo, "")
 	if err != nil || ep.Name != "main" || svc.Addr != "127.0.0.1:1000" || addr != "127.0.0.1:1000" {
 		t.Fatalf("resolveEntry = %+v, %+v, %q, %v", ep, svc, addr, err)
 	}
-	if _, _, _, err := resolveEntry(topo, "missing"); err == nil {
+	if _, _, _, err := resolveEntry(context.Background(), topo, "missing"); err == nil {
 		t.Fatal("resolveEntry unknown succeeded, want error")
 	}
-	if err := runSetup(topo, SetupStep{Service: "missing", Method: "m", Body: []byte(`{}`)}); err == nil {
+	if err := runSetup(context.Background(), topo, SetupStep{Service: "missing", Method: "m", Body: []byte(`{}`)}); err == nil {
 		t.Fatal("runSetup unknown service succeeded, want error")
 	}
-	if err := runSetup(topo, SetupStep{Service: "a", Kind: "tcp", Method: "m", Body: []byte(`{}`)}); err == nil {
+	if err := runSetup(context.Background(), topo, SetupStep{Service: "a", Kind: "tcp", Method: "m", Body: []byte(`{}`)}); err == nil {
 		t.Fatal("runSetup unknown kind succeeded, want error")
 	}
-	if _, err := callHTTP("127.0.0.1:1", "GET", []byte(`{}`)); err == nil {
+	if _, err := callHTTP(context.Background(), "127.0.0.1:1", "GET", []byte(`{}`)); err == nil {
 		t.Fatal("callHTTP with malformed method succeeded, want error")
 	}
 }
@@ -294,5 +296,21 @@ func TestObservationSortingHelperBindings(t *testing.T) {
 		"[downstream_http] CHANGED y",
 	}); !reflect.DeepEqual(got, []string{"downstream_http", "state"}) {
 		t.Fatalf("surfacesOf = %v", got)
+	}
+}
+
+func TestCallHTTPHonorsCanceledContext(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	start := time.Now()
+	_, err := callHTTP(ctx, "127.0.0.1:1", "GET /x", []byte(`{}`))
+	if err == nil {
+		t.Fatal("callHTTP succeeded with a canceled context")
+	}
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("error = %v, want context.Canceled", err)
+	}
+	if elapsed := time.Since(start); elapsed > 2*time.Second {
+		t.Fatalf("callHTTP ignored cancellation for %v", elapsed)
 	}
 }

@@ -11,8 +11,13 @@
 // 4 the baseline is structurally incomplete.
 package main
 
-import "github.com/sscodeai/zero-anything/internal/gate"
+import (
+	"context"
+	"os"
+
+	"github.com/sscodeai/zero-anything/internal/gate"
+)
 
 func main() {
-	gate.Run()
+	os.Exit(gate.Run(context.Background(), os.Args[1:], os.Stdout, os.Stderr))
 }

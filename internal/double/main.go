@@ -7,7 +7,9 @@
 package double
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -175,18 +177,30 @@ func round2(f float64) float64 {
 	return float64(int64(f*100+0.5)) / 100
 }
 
-func Run() {
-	var (
-		listen   = flag.String("listen", ":8091", "address to listen on")
-		kind     = flag.String("kind", "quote", "service identity: quote, email, cart, currency")
-		journal  = flag.String("journal", "", "JSONL journal path")
-		mutation = flag.String("mutation", "", "mutation to apply")
-		upstream = flag.String("upstream", "", "upstream address for a gRPC double to forward to")
-	)
-	flag.Parse()
+// Run starts the configured HTTP or gRPC double and returns the process exit code.
+// It parses flags from args and writes logs to stderr instead of terminating the
+// process from inside the package.
+func Run(ctx context.Context, args []string, _ io.Writer, stderr io.Writer) int {
+	fs := flag.NewFlagSet("za-double", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+
+	listen := fs.String("listen", ":8091", "address to listen on")
+	kind := fs.String("kind", "quote", "service identity: quote, email, cart, currency")
+	journal := fs.String("journal", "", "JSONL journal path")
+	mutation := fs.String("mutation", "", "mutation to apply")
+	upstream := fs.String("upstream", "", "upstream address for a gRPC double to forward to")
+	if err := fs.Parse(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return 0
+		}
+		return 2
+	}
+
+	logger := log.New(stderr, "", log.LstdFlags)
 
 	if *journal == "" {
-		log.Fatal("--journal is required")
+		logger.Print("--journal is required")
+		return 1
 	}
 
 	// gRPC kinds forward to the real service and journal every call, so an unmutated
@@ -194,14 +208,16 @@ func Run() {
 	switch *kind {
 	case "cart", "currency", "payment":
 		if *upstream == "" {
-			log.Fatalf("--upstream is required for the %s gRPC double", *kind)
+			logger.Printf("--upstream is required for the %s gRPC double", *kind)
+			return 1
 		}
-		log.Printf("grpc double %s listening on %s mutation=%q upstream=%s journal=%s",
+		logger.Printf("grpc double %s listening on %s mutation=%q upstream=%s journal=%s",
 			*kind, *listen, *mutation, *upstream, *journal)
-		if err := ServeGRPC(*listen, *kind, *upstream, *journal, Mutation(*mutation)); err != nil {
-			log.Fatal(err)
+		if err := ServeGRPC(ctx, *listen, *kind, *upstream, *journal, Mutation(*mutation)); err != nil {
+			logger.Print(err)
+			return 1
 		}
-		return
+		return 0
 	}
 
 	d := &double{kind: *kind, mutation: Mutation(*mutation), rec: &recorder{path: *journal}}
@@ -214,7 +230,7 @@ func Run() {
 		_, _ = w.Write([]byte("ok"))
 	})
 
-	log.Printf("double %s listening on %s mutation=%q journal=%s", *kind, *listen, *mutation, *journal)
+	logger.Printf("double %s listening on %s mutation=%q journal=%s", *kind, *listen, *mutation, *journal)
 	srv := &http.Server{
 		Addr:              *listen,
 		Handler:           mux,
@@ -224,6 +240,8 @@ func Run() {
 		IdleTimeout:       60 * time.Second,
 	}
 	if err := srv.ListenAndServe(); err != nil {
-		log.Fatal(err)
+		logger.Print(err)
+		return 1
 	}
+	return 0
 }

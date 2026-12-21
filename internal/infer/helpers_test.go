@@ -1,6 +1,7 @@
 package infer
 
 import (
+	"context"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -199,7 +200,7 @@ func TestLoadSamplesOnEmptyRoot(t *testing.T) {
 }
 
 func TestCollectStreamVerdictsWithoutTopology(t *testing.T) {
-	out, notes := collectStreamVerdicts(t.TempDir(), nil)
+	out, notes := collectStreamVerdicts(context.Background(), t.TempDir(), nil)
 	if len(out) != 0 || len(notes) != 1 || !strings.Contains(notes[0], "no topology.json") {
 		t.Fatalf("out=%v notes=%v", out, notes)
 	}
@@ -229,20 +230,20 @@ func TestServiceForMethodMatchesDeclaredService(t *testing.T) {
 }
 
 func TestResolveAddrUsesLiteralAddress(t *testing.T) {
-	addr, err := resolveAddr(&svcRef{Addr: "127.0.0.1:7777"})
+	addr, err := resolveAddr(context.Background(), &svcRef{Addr: "127.0.0.1:7777"})
 	if err != nil || addr != "127.0.0.1:7777" {
 		t.Fatalf("resolveAddr = %q, %v", addr, err)
 	}
-	if _, err := resolveAddr(&svcRef{}); err == nil {
+	if _, err := resolveAddr(context.Background(), &svcRef{}); err == nil {
 		t.Fatal("resolveAddr without addr/container succeeded, want error")
 	}
 }
 
 func TestEncodeWireRequiresProtoAndBody(t *testing.T) {
-	if _, err := encodeWire("/tmp", "", "", "svc/M", json.RawMessage(`{}`), nil); err == nil {
+	if _, err := encodeWire(context.Background(), "/tmp", "", "", "svc/M", json.RawMessage(`{}`), nil); err == nil {
 		t.Fatal("missing proto succeeded, want error")
 	}
-	if _, err := encodeWire("/tmp", "pb", "demo.proto", "svc/M", nil, nil); err == nil {
+	if _, err := encodeWire(context.Background(), "/tmp", "pb", "demo.proto", "svc/M", nil, nil); err == nil {
 		t.Fatal("missing body succeeded, want error")
 	}
 }

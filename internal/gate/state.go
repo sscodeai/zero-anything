@@ -21,6 +21,7 @@ package gate
 //     output cannot be canonicalised, but it is not the default.
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"sort"
@@ -68,7 +69,7 @@ func (s StateCheck) container(topo *Topology) (string, error) {
 //
 // Values are masked with the same noise rules as every other surface, so a generated id
 // does not make the state look different on every run.
-func (s StateCheck) probe(topo *Topology, userID string) ([]string, error) {
+func (s StateCheck) probe(ctx context.Context, topo *Topology, userID string) ([]string, error) {
 	ctr, err := s.container(topo)
 	if err != nil {
 		return nil, err
@@ -84,7 +85,7 @@ func (s StateCheck) probe(topo *Topology, userID string) ([]string, error) {
 	case "postgres":
 		// -t = tuples only, -A = unaligned, so the output is one line per row and
 		// comparable without parsing psql's table decorations.
-		pgUser, ok := pgUserOf(ctr)
+		pgUser, ok := pgUserOf(ctx, ctr)
 		if !ok {
 			return nil, fmt.Errorf("state check %q: cannot determine postgres user for %s", s.Name, ctr)
 		}
@@ -100,7 +101,7 @@ func (s StateCheck) probe(topo *Topology, userID string) ([]string, error) {
 		args = append(args, c)
 	}
 
-	out, err := runCmd("docker", args...)
+	out, err := runCmd(ctx, "docker", args...)
 	if err != nil {
 		return nil, fmt.Errorf("state check %q: %w", s.Name, err)
 	}
@@ -152,8 +153,8 @@ func normaliseStateLine(s string) string {
 
 // pgUserOf finds the superuser a postgres container was created with, so the probe does
 // not have to hard-code it.
-func pgUserOf(container string) (string, bool) {
-	out, err := runCmd("docker", "inspect", container, "--format",
+func pgUserOf(ctx context.Context, container string) (string, bool) {
+	out, err := runCmd(ctx, "docker", "inspect", container, "--format",
 		"{{range .Config.Env}}{{println .}}{{end}}")
 	if err != nil {
 		return "", false
@@ -169,10 +170,10 @@ func pgUserOf(container string) (string, bool) {
 
 // stateSignals runs every declared state check for one case and turns the results into
 // signals on the "state" surface.
-func stateSignals(topo *Topology, userID string) []Signal {
+func stateSignals(ctx context.Context, topo *Topology, userID string) []Signal {
 	var sigs []Signal
 	for _, chk := range topo.State {
-		lines, err := chk.probe(topo, userID)
+		lines, err := chk.probe(ctx, topo, userID)
 		key := "state." + chk.Name
 		if err != nil {
 			sigs = append(sigs, Signal{

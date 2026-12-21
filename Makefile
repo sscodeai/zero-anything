@@ -23,9 +23,10 @@ test: ## unit tests
 test-race: ## unit tests with the race detector and shuffled order
 	@go test -race -shuffle=on ./...
 
-cover: ## unit tests with a coverage report in out/cover.out
+cover: ## unit tests with coverage report and per-package thresholds
 	@mkdir -p out
 	@go test -coverprofile=out/cover.out ./...
+	@bash scripts/cover-gate.sh out/cover.out
 	@go tool cover -func=out/cover.out | tail -1
 
 vet: ## static analysis
