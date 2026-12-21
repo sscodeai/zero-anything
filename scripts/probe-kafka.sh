@@ -1,9 +1,8 @@
 #!/usr/bin/env bash
 # Verify the Kafka order-events edge is live and capture one message.
-Z="$(cd "$(dirname "$0")/.." && pwd)"
 set -u
 export PATH=/srv/hermes/tools/bin:$PATH
-cd "$(cd "$(dirname "$0")/.." && pwd)"/opentelemetry-demo
+cd "$(cd "$(dirname "$0")/.." && pwd)"/opentelemetry-demo || exit 1
 
 CP=$(docker port checkout 5050/tcp | head -1 | sed 's/.*://')
 CART=$(docker port cart 7070/tcp | head -1 | sed 's/.*://')

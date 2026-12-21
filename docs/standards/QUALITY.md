@@ -32,6 +32,7 @@ automated remain review questions in the PR template or AI review.
 | Subprocess and request context | golang-context, golang-cli | noctx |
 | HTTP body lifecycle | golang-concurrency | bodyclose |
 | Spelling | golang-documentation | misspell |
+| Exported doc comments | golang-documentation | revive (`exported` rule) |
 | Dependency drift | golang-dependency-management | `make tidy-check` |
 | Known vulnerabilities | golang-dependency-management, golang-security | `make vuln` |
 | Race safety | golang-concurrency, golang-testing | `make test-race` |
@@ -58,6 +59,10 @@ G115 is handled inline at the binary framing and migrated quantity conversion si
 coverage floors in `scripts/cover-gate.sh`, uploads the coverage artifact, runs
 govulncheck v1.11.0, and verifies `go mod tidy -diff`. The gate job runs the
 Docker-backed acceptance, repartition, and infer proofs unchanged.
+
+- `proto` job runs `buf lint` (with the documented upstream-contract exceptions in
+  `services/checkout/buf.yaml`) and `buf generate`, then fails on any diff under
+  `services/checkout/gen`.
 
 The Go toolchain comes from `go.mod` (`go 1.26.12`). Do not pin a separate version
 in CI.

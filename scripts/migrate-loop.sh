@@ -23,7 +23,7 @@ set -u
 Z="$(cd "$(dirname "$0")/.." && pwd)"
 export ZA_ROOT="$Z"
 export PATH="/srv/hermes/tools/bin:$PATH"
-cd "$Z"
+cd "$Z" || exit 1
 
 MAX_ATTEMPTS=3
 KEEP=0
@@ -54,7 +54,7 @@ if [ "$KEEP" -eq 0 ]; then
     exit 2
   fi
   rm -rf services/checkout/internal/logic
-  cp -r "$SKELETON/logic" services/checkout/internal/logic
+  cp -R "$SKELETON/logic" services/checkout/internal/logic
   echo "reset to skeleton ($(find services/checkout/internal/logic -name '*.go' | wc -l) file(s))"
 fi
 echo

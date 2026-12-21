@@ -1,10 +1,9 @@
 #!/usr/bin/env bash
 # Confirm whether a mutation reaches the double, which is the pre-condition every
-Z="$(cd "$(dirname "$0")/.." && pwd)"
 # power assertion depends on. If this fails, a "MISSED" result says nothing about
 # the gate: the mutant was never running.
 set -u
-cd "$(cd "$(dirname "$0")/.." && pwd)"
+cd "$(cd "$(dirname "$0")/.." && pwd)" || exit 1
 export DOUBLE_QUOTE_MUTATION="$1"
 docker compose -f opentelemetry-demo/compose.yaml \
   -f deploy/kafka-overlay.yaml -f deploy/zero-override.yaml -f deploy/doubles-overlay.yaml \

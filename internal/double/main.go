@@ -92,12 +92,13 @@ func (r *recorder) append(j Journal) {
 type Mutation string
 
 const (
+	// MutationNone applies no mutation and is the faithful forwarding mode.
 	MutationNone Mutation = ""
-	// QuoteOffByOne undercharges shipping by one cent in the quoted total.
+	// MutationQuoteOffByOne undercharges shipping by one cent in the quoted total.
 	MutationQuoteOffByOne Mutation = "quote-off-by-one"
-	// QuoteDropResponse returns a body missing the cost field entirely.
+	// MutationQuoteDropResponse returns a body missing the cost field entirely.
 	MutationQuoteDropResponse Mutation = "quote-drop-response"
-	// MailDrop accepts the mail request but never records it as delivered.
+	// MutationMailDrop accepts the mail request but never records it as delivered.
 	MutationMailDrop Mutation = "mail-drop"
 	// MutationCartWrongArgs rewrites the outgoing userId on GetCart. The caller sees a
 	// normal result; only the journaled argument reveals the defect. This is the class

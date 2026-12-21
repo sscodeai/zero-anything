@@ -3,7 +3,7 @@
 set -u
 Z="$(cd "$(dirname "$0")/.." && pwd)"
 export ZA_ROOT="$Z"
-cd "$Z"
+cd "$Z" || exit 1
 for i in 1 2 3; do
   rm -f journal/journal.jsonl
   touch journal/journal.jsonl

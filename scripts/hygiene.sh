@@ -6,7 +6,7 @@
 # It is deliberately simple and greppable so a reviewer can see exactly what it does.
 set -u
 Z="$(cd "$(dirname "$0")/.." && pwd)"
-cd "$Z"
+cd "$Z" || exit 1
 
 # golang-* directories are fetched third-party skills (gitignored), not project source.
 EXCL="--exclude-dir=opentelemetry-demo --exclude-dir=.git --exclude-dir=bin --exclude-dir=out --exclude-dir=golang-*"

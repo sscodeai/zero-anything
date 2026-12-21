@@ -5,7 +5,7 @@
 # into a container without dragging in a libc expectation.
 set -eu
 Z="$(cd "$(dirname "$0")/.." && pwd)"
-cd "$Z"
+cd "$Z" || exit 1
 
 mkdir -p bin
 

@@ -14,7 +14,7 @@ set -u
 Z="$(cd "$(dirname "$0")/.." && pwd)"
 export ZA_ROOT="$Z"
 export DEMO_VERSION=3.1.0
-cd "$Z/opentelemetry-demo"
+cd "$Z/opentelemetry-demo" || exit 1
 
 # The originals occupy the names the doubles need.
 docker compose -f compose.yaml rm -sf cart currency payment >/dev/null 2>&1

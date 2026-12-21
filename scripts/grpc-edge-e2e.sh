@@ -14,7 +14,7 @@ set -u
 Z="$(cd "$(dirname "$0")/.." && pwd)"
 export ZA_ROOT="$Z"
 export PATH="/srv/hermes/tools/bin:$PATH"
-cd "$Z"
+cd "$Z" || exit 1
 fail=0
 
 bring_up () {

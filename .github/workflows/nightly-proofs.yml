@@ -1,0 +1,100 @@
+name: Nightly Proofs
+
+on:
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nightly-proofs
+  cancel-in-progress: false
+
+jobs:
+  proof:
+    name: Proof - ${{ matrix.target }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        target:
+          - mutants
+          - grpc
+          - state
+          - total
+          - consumer
+          - multi-entry
+          - scaffold
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: 'go.mod'
+          cache: true
+
+      - name: install tools
+        env:
+          GRPCURL_VERSION: v1.9.4
+          GOCTL_VERSION: v1.11.0
+          BUF_VERSION: v1.76.0
+        run: |
+          GOBIN=$HOME/tools/bin go install "github.com/fullstorydev/grpcurl/cmd/grpcurl@${GRPCURL_VERSION}"
+          GOBIN=$HOME/tools/bin go install "github.com/zeromicro/go-zero/tools/goctl@${GOCTL_VERSION}"
+          GOBIN=$HOME/tools/bin go install "github.com/bufbuild/buf/cmd/buf@${BUF_VERSION}"
+          echo "$HOME/tools/bin" >> "$GITHUB_PATH"
+
+      - name: clone the target system
+        run: |
+          git clone --depth 1 https://github.com/open-telemetry/opentelemetry-demo.git \
+            opentelemetry-demo
+
+      - name: build
+        run: bash scripts/build.sh
+
+      - name: prepare chain
+        run: |
+          bash scripts/up-checkout.sh >/dev/null 2>&1
+          for _ in $(seq 1 40); do
+            if docker port checkout 5050/tcp >/dev/null 2>&1 \
+              && docker port cart 7070/tcp >/dev/null 2>&1; then
+              break
+            fi
+            sleep 1
+          done
+          if [ "${{ matrix.target }}" = "multi-entry" ]; then
+            cp services/checkout/internal/logic/checkout.go /tmp/za-me-good.go
+          fi
+          if [ "${{ matrix.target }}" = "mutants" ]; then
+            export DOUBLE_QUOTE_MUTATION=""
+            export DOUBLE_MAIL_MUTATION=""
+            export DOUBLE_CART_MUTATION=""
+            export DOUBLE_CURRENCY_MUTATION=""
+            bash scripts/up-doubles.sh >/dev/null 2>&1
+            sleep 5
+            rm -f journal/journal.jsonl
+            touch journal/journal.jsonl
+            chmod 666 journal/journal.jsonl
+            ./bin/za-gate --record \
+              --topology testdata/topology-original.json \
+              --cases testdata/cases.json \
+              --baseline out/baseline.json
+          fi
+
+      # retry and loop require the external pi filler and OPENCODE_GO_API_KEY;
+      # they stay manual. acceptance (including mutants) runs in the PR ci workflow.
+      - name: run proof
+        run: make ${{ matrix.target }}
+
+      - name: upload verdicts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: proofs-${{ matrix.target }}
+          path: |
+            out/v-*.json
+            out/baseline*.json
+          if-no-files-found: ignore

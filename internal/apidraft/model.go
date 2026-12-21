@@ -18,11 +18,13 @@ type Model struct {
 	Routes []RouteModel
 }
 
+// TypeModel is one struct type and its ordered fields.
 type TypeModel struct {
 	Name   string
 	Fields []FieldModel
 }
 
+// FieldModel is one member of a TypeModel, with its goctl struct tag.
 type FieldModel struct {
 	Name     string
 	Type     string
@@ -30,6 +32,7 @@ type FieldModel struct {
 	Optional bool
 }
 
+// RouteModel is one HTTP route attached to a service group.
 type RouteModel struct {
 	Method   string
 	Path     string

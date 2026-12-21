@@ -1,10 +1,9 @@
 #!/usr/bin/env bash
 # Reproducibility probe for the checkout chain.
-Z="$(cd "$(dirname "$0")/.." && pwd)"
 # Same logical request twice, compare everything except known-noise fields.
 set -u
 export PATH=/srv/hermes/tools/bin:$PATH
-cd "$(cd "$(dirname "$0")/.." && pwd)"/opentelemetry-demo
+cd "$(cd "$(dirname "$0")/.." && pwd)"/opentelemetry-demo || exit 1
 
 CP=$(docker port checkout 5050/tcp | head -1 | sed 's/.*://')
 CART=$(docker port cart 7070/tcp | head -1 | sed 's/.*://')

@@ -3,7 +3,7 @@
 Z="$(cd "$(dirname "$0")/.." && pwd)"
 set -u
 export PATH=/srv/hermes/tools/bin:$PATH
-cd "$(cd "$(dirname "$0")/.." && pwd)"
+cd "$(cd "$(dirname "$0")/.." && pwd)" || exit 1
 
 CGO_ENABLED=0 GOOS=linux go -C . build ./services/checkout -ldflags="-s -w" -o ../bin/zero-checkout . || exit 1
 bash "$Z/scripts/up-zero-checkout.sh" >/dev/null 2>&1

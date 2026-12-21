@@ -9,6 +9,7 @@ type ServiceContext struct {
 	Config config.Config
 }
 
+// NewServiceContext constructs the service context from the loaded configuration.
 func NewServiceContext(c config.Config) *ServiceContext {
 	return &ServiceContext{Config: c}
 }

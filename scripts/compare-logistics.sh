@@ -1,12 +1,11 @@
 #!/usr/bin/env bash
 # Compare the merged logistics service against the two services it replaces.
-Z="$(cd "$(dirname "$0")/.." && pwd)"
 #
 # This is the repartition check in isolation: same requests at the same paths,
 # byte-for-byte responses. It runs before the full gate because a local mismatch
 # is cheaper to read here than through three observation surfaces.
 set -u
-cd "$(cd "$(dirname "$0")/.." && pwd)"/zero-logistics
+cd "$(cd "$(dirname "$0")/.." && pwd)"/zero-logistics || exit 1
 go build -o /tmp/logistics . || exit 1
 sed 's/Port: 50050/Port: 15050/' etc/logistics.yaml > /tmp/log-test.yaml
 

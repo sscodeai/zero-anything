@@ -85,6 +85,7 @@ type SetupStep struct {
 	Body json.RawMessage `json:"body"`
 }
 
+// CartItem is one legacy request item carrying a product id and quantity.
 type CartItem struct {
 	ProductID string `json:"product_id"`
 	Quantity  int    `json:"quantity"`

@@ -37,7 +37,7 @@ lint: ## static analysis with golangci-lint
 	@golangci-lint run ./...
 
 vuln: ## scan dependencies and the standard library for known vulnerabilities
-	@command -v govulncheck >/dev/null 2>&1 || { echo "govulncheck not found: go install golang.org/x/vuln/cmd/govulncheck@latest"; exit 1; }
+	@command -v govulncheck >/dev/null 2>&1 || { echo "govulncheck not found: go install golang.org/x/vuln/cmd/govulncheck@v1.11.0"; exit 1; }
 	@govulncheck ./...
 
 tidy-check: ## fail if go.mod or go.sum are not tidy

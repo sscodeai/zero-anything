@@ -17,7 +17,7 @@ PORT="${PORT:-18092}"
 OUT=/tmp/za-scaffold-e2e
 CFG="$OUT/etc/service.yaml"
 
-cd "$Z"
+cd "$Z" || exit 1
 bash scripts/scaffold-multi.sh "$OUT" opentelemetry-demo/pb/demo.proto "$PORT" || exit 1
 
 echo
@@ -99,7 +99,7 @@ if grep -q "todo: add your logic" "$F"; then
 fi
 echo "    stub replaced"
 
-cd "$OUT"
+cd "$OUT" || exit 1
 if ! go build ./... > fill-build.log 2>&1; then
   echo "    BUILD FAILED after fill"; head -12 fill-build.log; exit 1
 fi
@@ -125,7 +125,7 @@ echo "    generated : $got"
 # currency-real exposes no host port (it is only reachable inside the compose network), so the
 # comparison runs in a throwaway grpcurl container attached to that network. Rebuilding the
 # service just to publish a port would perturb the chain the gate is recording.
-if docker ps --format '{{.Names}}' | grep -qx currency-real; then
+if grep -qx currency-real < <(docker ps --format '{{.Names}}'); then
   want=$(docker run --rm --network opentelemetry-demo \
            -v "$Z/opentelemetry-demo/pb:/pb:ro" fullstorydev/grpcurl \
            -plaintext -import-path /pb -proto demo.proto -d "$ask" \

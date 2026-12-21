@@ -16,11 +16,18 @@ linters:
     - misspell
     - nilerr
     - noctx
+    - revive
     - staticcheck
     - unused
   settings:
     errcheck:
       check-type-assertions: false
+    revive:
+      rules:
+        - name: exported
+          arguments:
+            - checkPrivateReceivers
+            - disableStutteringCheck
     gosec:
       excludes:
         # This CLI runs docker, grpcurl, and protoc with paths and arguments from
