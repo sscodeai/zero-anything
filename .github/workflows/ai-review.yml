@@ -12,11 +12,30 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  preflight:
+    name: Review - Preflight
+    runs-on: ubuntu-latest
+    outputs:
+      enabled: ${{ steps.check.outputs.enabled }}
+    steps:
+      - name: Check Claude review configuration
+        id: check
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          if [ -n "$ANTHROPIC_API_KEY" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::AI review skipped: ANTHROPIC_API_KEY repository secret is not configured."
+          fi
+
   invariants:
     name: Review - Invariants and correctness
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    if: ${{ !endsWith(github.event.pull_request.user.login, '[bot]') }}
+    needs: preflight
+    if: ${{ needs.preflight.outputs.enabled == 'true' && !endsWith(github.event.pull_request.user.login, '[bot]') }}
     permissions:
       contents: read
       issues: read
@@ -103,7 +122,8 @@ jobs:
     name: Review - Quality, tests and security
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    if: ${{ !endsWith(github.event.pull_request.user.login, '[bot]') }}
+    needs: preflight
+    if: ${{ needs.preflight.outputs.enabled == 'true' && !endsWith(github.event.pull_request.user.login, '[bot]') }}
     permissions:
       contents: read
       issues: read

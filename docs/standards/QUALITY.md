@@ -66,9 +66,9 @@ in CI.
 `.github/workflows/ai-review.yml` runs two advisory Claude Code review jobs on pull
 requests: invariants and quality. It installs the pinned upstream skill pack and
 reads `docs/standards/AI-REVIEW.md`. It requires an `ANTHROPIC_API_KEY` repository
-secret and a connected GitHub app for `anthropics/claude-code-action`; disable the
-workflow if the secret is not configured. AI review complements, and never
-replaces, `make ci` and the gate job.
+secret and a connected GitHub app for `anthropics/claude-code-action`; the workflow
+skips its review jobs automatically when the secret is absent. AI review
+complements, and never replaces, `make ci` and the gate job.
 
 ## Baseline and targets
 
