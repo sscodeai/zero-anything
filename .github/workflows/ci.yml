@@ -104,6 +104,20 @@ jobs:
       - name: repartition
         run: bash scripts/repartition.sh
 
+      - name: prepare inference traffic
+        run: |
+          bash scripts/up-checkout.sh >/dev/null 2>&1
+          bash scripts/up-doubles.sh >/dev/null 2>&1
+          bash scripts/up-grpc-doubles.sh >/dev/null 2>&1
+          sleep 6
+          rm -f journal/journal.jsonl
+          touch journal/journal.jsonl
+          chmod 666 journal/journal.jsonl
+          ./bin/za-gate --record \
+            --topology testdata/topology.json \
+            --cases testdata/cases.json \
+            --baseline out/baseline-infer.json
+
       - name: infer and review
         run: bash scripts/infer-e2e.sh
 
