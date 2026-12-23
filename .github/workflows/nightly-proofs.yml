@@ -62,6 +62,7 @@ jobs:
         run: bash scripts/build.sh
 
       - name: prepare chain
+        if: ${{ matrix.target != 'scaffold' }}
         run: |
           bash scripts/up-checkout.sh >/dev/null 2>&1
           for _ in $(seq 1 40); do
