@@ -63,6 +63,10 @@ Docker-backed acceptance, repartition, and infer proofs unchanged.
 - `proto` job runs `buf lint` (with the documented upstream-contract exceptions in
   `services/checkout/buf.yaml`) and `buf generate`, then fails on any diff under
   `services/checkout/gen`.
+- `.github/workflows/nightly-proofs.yml` runs the deterministic Docker proofs daily:
+  `mutants`, `grpc`, `state`, `total`, `consumer`, `multi-entry`, and `scaffold`.
+  `retry` and `loop` remain manual because they need the external `pi` filler and
+  `OPENCODE_GO_API_KEY`.
 
 The Go toolchain comes from `go.mod` (`go 1.26.12`). Do not pin a separate version
 in CI.

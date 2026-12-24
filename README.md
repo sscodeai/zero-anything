@@ -34,7 +34,7 @@ agent standards.
 | `.api` generation end | **works** | synthesised 20 routes → goctl → 45 files → compiles; round trip is a fixed point, emission byte-stable |
 | `.api` inference end | **works for JSON bodies** | 7 samples → 12 types + 2 routes → goctl → compiles |
 | Review grouping | **works** | 11 raw conflicts collapse into 2 answerable questions; one answer rewrites all 11 fields |
-| Async consumers, multi-entry-point scenarios | **not built** | see `docs/CAPABILITY.md` |
+| Async consumers, multi-entry-point scenarios | **works** | consumer-group committed offsets catch a stopped consumer on the consumer surface alone; multi-entry cases catch a skipped `EmptyCart` on `after.get-cart` |
 
 ## The target it was proven on
 
@@ -225,12 +225,13 @@ Or, without the harness: `make ci` runs gofmt, vet, tests and the pre-publicatio
 
 - **Only `checkout` and the `shipping`+`quote` merge are migrated.** The other services
   still run their original implementations.
-- **`shipping` and `checkout` are not doubled**, so their gRPC exchanges are observed
-  through the response they produce rather than compared edge by edge. The two plain
-  HTTP leaves *are* doubled and compared.
-- **No service topology model.** The chain is gated as one system, which is the correct
-  final criterion, but there is no graph-level view to explain *which* boundary change
-  caused a failure.
+- **gRPC doubles cover `cart`, `currency`, and `payment`; HTTP doubles cover `quote`
+  and `email`.** The `checkout` entry point and the original `shipping` service are not
+  wrapped in forwarding doubles, so their outbound calls are observed through the
+  responses and journaled edges they produce.
+- **Topology is data, not a graph UI.** Services, entry points, and edges are declared
+  in `testdata/topology.json`, and failures name the edge that moved; there is no
+  interactive topology visualisation.
 - **Inference covers JSON bodies only**: no query parameters, no path templates
   (`GET /x/:id`), no status codes, no headers, no error responses. It is structural,
   not semantic — it knows `Units` is a number, not that it is a money amount whose
