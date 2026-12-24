@@ -10,7 +10,8 @@ Z="$(cd "$(dirname "$0")/.." && pwd)"
 # green verdict there means the rewrite is behaviourally identical, judged by
 # something that never read its source.
 set -u
-export PATH=/srv/hermes/tools/bin:$PATH
+TOOLS_BIN="${TOOLS_BIN:-$HOME/tools/bin}"
+export PATH="$TOOLS_BIN:$PATH"
 cd "$(cd "$(dirname "$0")/.." && pwd)" || exit 1
 
 ok=0

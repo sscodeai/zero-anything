@@ -2,7 +2,8 @@
 # Rebuild the go-zero checkout, swap it in, and gate it three times.
 Z="$(cd "$(dirname "$0")/.." && pwd)"
 set -u
-export PATH=/srv/hermes/tools/bin:$PATH
+TOOLS_BIN="${TOOLS_BIN:-$HOME/tools/bin}"
+export PATH="$TOOLS_BIN:$PATH"
 cd "$(cd "$(dirname "$0")/.." && pwd)" || exit 1
 
 CGO_ENABLED=0 GOOS=linux go -C . build ./services/checkout -ldflags="-s -w" -o ../bin/zero-checkout . || exit 1

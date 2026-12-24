@@ -113,7 +113,8 @@ pid=$!
 trap 'kill $pid 2>/dev/null' EXIT
 for _ in $(seq 1 40); do grep -q "Starting rpc server" filled.log 2>/dev/null && break; sleep 0.25; done
 
-export PATH="/srv/hermes/tools/bin:$PATH"
+TOOLS_BIN="${TOOLS_BIN:-$HOME/tools/bin}"
+export PATH="$TOOLS_BIN:$PATH"
 ask='{"from":{"currencyCode":"USD","units":"12","nanos":340000000},"toCode":"USD"}'
 
 got=$(grpcurl -plaintext -import-path . -proto demo.proto -d "$ask" \

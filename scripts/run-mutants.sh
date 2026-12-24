@@ -15,7 +15,8 @@ export ZA_ROOT="$Z"
 # was blamed for missing a defect that was never there. A mutant that is not
 # running is a harness failure, not a verdict.
 set -u
-export PATH=/srv/hermes/tools/bin:$PATH
+TOOLS_BIN="${TOOLS_BIN:-$HOME/tools/bin}"
+export PATH="$TOOLS_BIN:$PATH"
 cd "$(cd "$(dirname "$0")/.." && pwd)" || exit 1
 
 start_doubles () {

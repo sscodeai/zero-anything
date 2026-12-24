@@ -7,7 +7,7 @@
 # against libprotoc/libprotobuf SONAMEs that are not on the system either, so both libraries
 # come out of their own packages and a wrapper sets LD_LIBRARY_PATH.
 set -euo pipefail
-TOOLS=/srv/hermes/tools
+TOOLS="${PROTOC_TOOLS:-$HOME/tools}"
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
 
@@ -26,7 +26,7 @@ cp -a root/usr/lib/x86_64-linux-gnu/libprotoc.so.* root/usr/lib/x86_64-linux-gnu
 cat > "$TOOLS/bin/protoc" <<'WRAP'
 #!/bin/sh
 # Wrapper: the unpacked protoc needs its shared libraries, which live beside it, not in /usr/lib.
-TOOLS=/srv/hermes/tools
+TOOLS="$(cd "$(dirname "$0")/.." && pwd)"
 LD_LIBRARY_PATH="$TOOLS/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 export LD_LIBRARY_PATH
 exec "$TOOLS/libexec/protoc" "$@"
