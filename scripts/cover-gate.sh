@@ -15,11 +15,13 @@ THRESHOLDS="
 internal/apidraft 85
 internal/bigquery 55
 internal/descread 95
-internal/double 25
+internal/double 40
 internal/gate 55
 internal/h2probe 70
 internal/infer 75
 internal/protodraft 90
+services/checkout/internal/logic 65
+services/logistics/internal/logic 85
 "
 
 SUMMARY="$(mktemp "${TMPDIR:-/tmp}/cover-gate.XXXXXX")"
