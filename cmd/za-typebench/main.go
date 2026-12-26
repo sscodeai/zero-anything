@@ -25,29 +25,42 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"sort"
-	"strings"
 
 	"github.com/sscodeai/zero-anything/internal/bigquery"
 	"github.com/sscodeai/zero-anything/internal/descread"
 )
 
-func main() {
+// writef and writeln write to the streams passed to Run. Stream write failures are
+// deliberately ignored: they cannot change the benchmark result or exit code.
+func writef(w io.Writer, format string, args ...any) {
+	_, _ = fmt.Fprintf(w, format, args...)
+}
+
+func writeln(w io.Writer, args ...any) {
+	_, _ = fmt.Fprintln(w, args...)
+}
+
+// Run executes the numeric-width benchmark with explicit arguments and streams and returns
+// the process exit code instead of calling os.Exit inside the package.
+func Run(_ context.Context, args []string, stdout, stderr io.Writer) int {
 	desc := "testdata/demo.desc"
-	if len(os.Args) > 1 {
-		desc = os.Args[1]
+	if len(args) > 0 {
+		desc = args[0]
 	}
 	truth, err := descread.NumericFieldsFull(desc)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "read descriptor: %v\n", err)
-		os.Exit(2)
+		writef(stderr, "read descriptor: %v\n", err)
+		return 2
 	}
 	if len(truth) == 0 {
-		fmt.Fprintln(os.Stderr, "descriptor has no numeric fields")
-		os.Exit(2)
+		writeln(stderr, "descriptor has no numeric fields")
+		return 2
 	}
 
 	type row struct {
@@ -92,45 +105,56 @@ func main() {
 		return rows[i].Field < rows[j].Field
 	})
 
-	fmt.Printf("corpus: %s\n", desc)
-	fmt.Printf("numeric fields: %d\n\n", len(rows))
+	writef(stdout, "corpus: %s\n", desc)
+	writef(stdout, "numeric fields: %d\n\n", len(rows))
 
-	fmt.Println("=== declared type -> how many ===")
+	writeln(stdout, "=== declared type -> how many ===")
 	for _, k := range sortedKeys(byWant) {
-		fmt.Printf("  %-8s %2d\n", k, byWant[k])
+		writef(stdout, "  %-8s %2d\n", k, byWant[k])
 	}
 
-	fmt.Printf("\n=== accuracy (declared type withheld from the rules) ===\n")
-	fmt.Printf("  correct   : %d / %d\n", hit, len(rows))
-	fmt.Printf("  wrong     : %d\n", miss)
-	fmt.Printf("  undecided : %d\n", undecided)
+	writef(stdout, "\n=== accuracy (declared type withheld from the rules) ===\n")
+	writef(stdout, "  correct   : %d / %d\n", hit, len(rows))
+	writef(stdout, "  wrong     : %d\n", miss)
+	writef(stdout, "  undecided : %d\n", undecided)
 	if hit+miss > 0 {
-		fmt.Printf("  precision : %.0f%% of decided fields\n", 100*float64(hit)/float64(hit+miss))
+		writef(stdout, "  precision : %.0f%% of decided fields\n", 100*float64(hit)/float64(hit+miss))
 	}
 
-	fmt.Println("\n=== misses (a rule that guesses deserves the attention) ===")
+	writeln(stdout, "\n=== misses (a rule that guesses deserves the attention) ===")
 	any := false
 	for _, r := range rows {
 		if r.Got == r.Want || r.Got == "(undecided)" {
 			continue
 		}
 		any = true
-		fmt.Printf("  %-28s want %-8s got %-8s [%s] %s\n", r.Field, r.Want, r.Got, r.Basis, r.Note)
+		writef(stdout, "  %-28s want %-8s got %-8s [%s] %s\n", r.Field, r.Want, r.Got, r.Basis, r.Note)
 	}
 	if !any {
-		fmt.Println("  none")
+		writeln(stdout, "  none")
 	}
 
-	fmt.Println("\n=== undecided (honest gaps, not errors) ===")
+	writeln(stdout, "\n=== undecided (honest gaps, not errors) ===")
 	for _, r := range rows {
 		if r.Got == "(undecided)" {
-			fmt.Printf("  %-28s want %-8s %s\n", r.Field, r.Want, r.Note)
+			writef(stdout, "  %-28s want %-8s %s\n", r.Field, r.Want, r.Note)
 		}
 	}
 
-	if b, err := json.MarshalIndent(rows, "", "  "); err == nil {
-		_ = os.WriteFile("out/typebench.json", b, 0o644)
+	b, err := json.MarshalIndent(rows, "", "  ")
+	if err != nil {
+		writef(stderr, "marshal benchmark rows: %v\n", err)
+		return 2
 	}
+	if err := os.WriteFile("out/typebench.json", b, 0o644); err != nil {
+		writef(stderr, "write out/typebench.json: %v\n", err)
+		return 2
+	}
+	return 0
+}
+
+func main() {
+	os.Exit(Run(context.Background(), os.Args[1:], os.Stdout, os.Stderr))
 }
 
 // sampleFor produces observations of a kind a real capture would contain for that type.
@@ -171,5 +195,3 @@ func sortedKeys[V any](m map[string]V) []string {
 	sort.Strings(out)
 	return out
 }
-
-var _ = strings.TrimSpace

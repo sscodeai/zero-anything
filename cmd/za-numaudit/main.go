@@ -12,8 +12,10 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"sort"
 
@@ -21,40 +23,52 @@ import (
 	"github.com/sscodeai/zero-anything/internal/descread"
 )
 
-func main() {
+// writef and writeln write to the streams passed to Run. Stream write failures are
+// deliberately ignored: they cannot change the audit result or exit code.
+func writef(w io.Writer, format string, args ...any) {
+	_, _ = fmt.Fprintf(w, format, args...)
+}
+
+func writeln(w io.Writer, args ...any) {
+	_, _ = fmt.Fprintln(w, args...)
+}
+
+// Run executes the numeric audit with explicit arguments and streams and returns the
+// process exit code instead of calling os.Exit inside the package.
+func Run(_ context.Context, args []string, stdout, stderr io.Writer) int {
 	descPath := "testdata/demo.desc"
-	if len(os.Args) > 1 {
-		descPath = os.Args[1]
+	if len(args) > 0 {
+		descPath = args[0]
 	}
 	valuesPath := "out/numvalues.json"
-	if len(os.Args) > 2 {
-		valuesPath = os.Args[2]
+	if len(args) > 1 {
+		valuesPath = args[1]
 	}
 
 	truth, err := descread.NumericFields(descPath)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "read descriptor: %v\n", err)
-		os.Exit(2)
+		writef(stderr, "read descriptor: %v\n", err)
+		return 2
 	}
 	obs, err := bigquery.Load(valuesPath)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "read observations: %v\n", err)
-		os.Exit(2)
+		writef(stderr, "read observations: %v\n", err)
+		return 2
 	}
 	if len(obs) == 0 {
-		fmt.Fprintln(os.Stderr, "no observations — nothing to measure")
-		os.Exit(2)
+		writeln(stderr, "no observations — nothing to measure")
+		return 2
 	}
 
 	r := bigquery.Audit(truth, obs)
 
-	fmt.Printf("numeric fields compared: %d\n", r.Total)
-	fmt.Printf("  decided by constraint : %d\n", r.Decided)
-	fmt.Printf("  decided by name prior : %d\n", r.ByPrior)
-	fmt.Printf("  still undecided       : %d\n", r.Undecided)
-	fmt.Println()
-	fmt.Printf("WRONG vs descriptor     : %d / %d\n", r.Wrong, r.Total)
-	fmt.Printf("wrong if all int64      : %d / %d\n", r.Naive, r.Total)
+	writef(stdout, "numeric fields compared: %d\n", r.Total)
+	writef(stdout, "  decided by constraint : %d\n", r.Decided)
+	writef(stdout, "  decided by name prior : %d\n", r.ByPrior)
+	writef(stdout, "  still undecided       : %d\n", r.Undecided)
+	writeln(stdout)
+	writef(stdout, "WRONG vs descriptor     : %d / %d\n", r.Wrong, r.Total)
+	writef(stdout, "wrong if all int64      : %d / %d\n", r.Naive, r.Total)
 
 	// Name the misses. A rule that is wrong somewhere is worse than no rule, so the audit has
 	// to say where.
@@ -75,16 +89,25 @@ func main() {
 	}
 	if len(misses) > 0 {
 		sort.Slice(misses, func(i, j int) bool { return misses[i].Field < misses[j].Field })
-		fmt.Println("\nmisses:")
+		writeln(stdout, "\nmisses:")
 		for _, d := range misses {
-			fmt.Printf("  %-46s chose %-8s (%s)\n", d.Field, d.Type, d.Basis)
+			writef(stdout, "  %-46s chose %-8s (%s)\n", d.Field, d.Type, d.Basis)
 		}
 	}
 
-	b, _ := json.MarshalIndent(r, "", "  ")
-	if err := os.WriteFile("out/numaudit.json", b, 0o644); err != nil {
-		fmt.Fprintf(os.Stderr, "write: %v\n", err)
-		os.Exit(2)
+	b, err := json.MarshalIndent(r, "", "  ")
+	if err != nil {
+		writef(stderr, "marshal report: %v\n", err)
+		return 2
 	}
-	fmt.Println("\nwrote out/numaudit.json")
+	if err := os.WriteFile("out/numaudit.json", b, 0o644); err != nil {
+		writef(stderr, "write: %v\n", err)
+		return 2
+	}
+	writeln(stdout, "\nwrote out/numaudit.json")
+	return 0
+}
+
+func main() {
+	os.Exit(Run(context.Background(), os.Args[1:], os.Stdout, os.Stderr))
 }
