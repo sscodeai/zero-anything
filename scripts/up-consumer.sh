@@ -20,7 +20,7 @@ cd "$Z/opentelemetry-demo" || exit 1
 BIN=/opt/kafka/bin
 BOOT=kafka:9092
 
-kt() { timeout 10 docker exec kafka "$BIN/kafka-topics.sh" --bootstrap-server "$BOOT" "$@" 2>/dev/null; }
+kt() { timeout 30 docker exec kafka "$BIN/kafka-topics.sh" --bootstrap-server "$BOOT" "$@" 2>/dev/null; }
 
 echo "[1] kafka"
 kafka_running() {
@@ -38,7 +38,7 @@ for _ in $(seq 1 60); do
 done
 if ! grep -qx __consumer_offsets < <(kt --list); then
   echo "    kafka broker never became reachable at $BOOT" >&2
-  timeout 10 docker exec kafka "$BIN/kafka-topics.sh" --bootstrap-server "$BOOT" --list 2>&1 | tail -6 >&2 || true
+  timeout 30 docker exec kafka "$BIN/kafka-topics.sh" --bootstrap-server "$BOOT" --list 2>&1 | tail -6 >&2 || true
   docker logs kafka 2>&1 | tail -8 >&2
   exit 1
 fi
