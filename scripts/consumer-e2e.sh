@@ -18,7 +18,8 @@
 #                                                   not a broken baseline)
 set -uo pipefail
 Z="$(cd "$(dirname "$0")/.." && pwd)"
-export PATH="/srv/hermes/tools/bin:$PATH"
+TOOLS_BIN="${TOOLS_BIN:-$HOME/tools/bin}"
+export PATH="$TOOLS_BIN:$PATH"
 cd "$Z" || exit 1
 
 TOPO=testdata/topology.json

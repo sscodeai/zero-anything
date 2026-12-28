@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
 # Determinism proof: 5 runs, normalise known-noise fields, assert byte-identical.
 set -u
-export PATH=/srv/hermes/tools/bin:$PATH
-cd "$(cd "$(dirname "$0")/.." && pwd)"/opentelemetry-demo || exit 1
+Z="$(cd "$(dirname "$0")/.." && pwd)"
+TOOLS_BIN="${TOOLS_BIN:-$HOME/tools/bin}"
+export PATH="$TOOLS_BIN:$PATH"
+cd "$Z/opentelemetry-demo" || exit 1
 
 CP=$(docker port checkout 5050/tcp | head -1 | sed 's/.*://')
 CART=$(docker port cart 7070/tcp | head -1 | sed 's/.*://')
-OUT=/srv/hermes/workspaces/zero-target/repro
+OUT="${ZA_REPRO_DIR:-$Z/out/repro}"
 mkdir -p "$OUT"; rm -f "$OUT"/*.json
 
 REQ='{"userId":"moon-test-1","userCurrency":"USD","address":{"streetAddress":"1600 Amphitheatre Parkway","city":"Mountain View","state":"CA","country":"United States","zipCode":"94043"},"email":"moon@example.com","creditCard":{"creditCardNumber":"4432-8015-6152-0454","creditCardCvv":672,"creditCardExpirationYear":2039,"creditCardExpirationMonth":1}}'

@@ -25,16 +25,18 @@ Z="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$Z" || exit 1
 
 # pi resolves apiKey: "$OPENCODE_GO_API_KEY" at runtime, and a non-interactive shell does
-# not inherit it. Load it here; without this the run dies instantly with "No API key found
-# for the selected model", which reads like a provider problem rather than a missing env.
-if [ -z "${OPENCODE_GO_API_KEY:-}" ] && [ -f /srv/hermes/.env ]; then
+# not inherit it. Load an optional env file here; without this the run dies instantly with
+# "No API key found for the selected model", which reads like a provider problem rather than a
+# missing env. Set ZA_ENV_FILE to use a different file.
+ENV_FILE="${ZA_ENV_FILE:-$Z/.env}"
+if [ -z "${OPENCODE_GO_API_KEY:-}" ] && [ -f "$ENV_FILE" ]; then
   set -a
-  # shellcheck disable=SC1091
-  . /srv/hermes/.env
+  # shellcheck disable=SC1090
+  . "$ENV_FILE"
   set +a
 fi
 if [ -z "${OPENCODE_GO_API_KEY:-}" ]; then
-  echo "ABORT: OPENCODE_GO_API_KEY is not set and /srv/hermes/.env did not provide it"
+  echo "ABORT: OPENCODE_GO_API_KEY is not set and $ENV_FILE did not provide it"
   exit 2
 fi
 

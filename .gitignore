@@ -20,3 +20,6 @@
 # The pin lives in docs/standards/skills.lock; project overrides under
 # .agents/skills/zero-anything-go/ are tracked.
 /.agents/skills/golang-*/
+
+# Local filler credentials loaded by scripts/fill-checkout.sh
+/.env

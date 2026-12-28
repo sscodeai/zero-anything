@@ -12,22 +12,24 @@
 # rule that says the wrong thing costs a silently truncated production field.
 set -uo pipefail
 Z="$(cd "$(dirname "$0")/.." && pwd)"
-export PATH="/srv/hermes/tools/bin:$PATH"
+TOOLS_BIN="${TOOLS_BIN:-$HOME/tools/bin}"
+export PATH="$TOOLS_BIN:$PATH"
 cd "$Z" || exit 1
 
-SITE="${HERMES_SITE_PACKAGES:-/srv/hermes/.hermes/hermes-agent/venv/lib/python3.11/site-packages}"
-if [ ! -d "$SITE/google/api" ]; then
-  # Fall back to asking python, so this works if the venv moves.
+SITE="${GOOGLE_API_PROTO_SITE:-}"
+if [ -z "$SITE" ] || [ ! -d "$SITE/google/api" ]; then
+  # Fall back to asking python, so this works wherever googleapis is installed.
   SITE=$(python3 -c "import google, os; p=os.path.dirname(os.path.dirname(google.__file__)); print(p)" 2>/dev/null || true)
 fi
 if [ -z "${SITE:-}" ] || [ ! -d "$SITE/google/api" ]; then
-  echo "FAIL: google protos not found (set HERMES_SITE_PACKAGES to a dir containing google/api)" >&2
+  echo "FAIL: google protos not found (set GOOGLE_API_PROTO_SITE to a dir containing google/api)" >&2
   exit 2
 fi
 
 # Well-known types (descriptor.proto, duration.proto, ...) are not installed system-wide; the Go
 # module cache carries a copy and protoc needs them to resolve imports.
-WKT=$(ls -d /srv/hermes/go/pkg/mod/github.com/bufbuild/protocompile@*/wellknownimports 2>/dev/null | tail -1)
+GOMODCACHE="$(go env GOMODCACHE)"
+WKT=$(ls -d "$GOMODCACHE"/github.com/bufbuild/protocompile@*/wellknownimports 2>/dev/null | tail -1)
 [ -n "$WKT" ] || { echo "FAIL: well-known proto types not found in the Go module cache" >&2; exit 2; }
 
 WORK=/tmp/za-typebench-corpus

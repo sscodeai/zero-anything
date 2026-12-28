@@ -22,10 +22,10 @@ hits=$(grep -rniE '(api[_-]?key|secret|passwd|password|token)[[:space:]]*[:=][[:
 if [ -n "$hits" ]; then echo "$hits"; fail=1; else echo "  clean"; fi
 
 echo
-echo "=== 3. absolute /srv/hermes paths ==="
-hits=$(grep -rn '/srv/hermes' $EXCL . 2>/dev/null | grep -v 'scripts/' | head -20)
+echo "=== 3. hardcoded author-machine absolute paths ==="
+# The audit script itself contains the pattern strings, so exclude it from its own scan.
+hits=$(grep -rnE '/srv/hermes|/Users/[A-Za-z0-9._-]+' $EXCL --exclude=hygiene.sh . 2>/dev/null | head -20)
 if [ -n "$hits" ]; then echo "$hits"; fail=1; else echo "  clean"; fi
-echo "  (scripts/ may resolve its own repository root; that is not machine-specific)"
 
 echo
 echo "=== 4. licence files present ==="

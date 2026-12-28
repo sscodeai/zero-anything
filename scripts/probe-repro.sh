@@ -2,7 +2,8 @@
 # Reproducibility probe for the checkout chain.
 # Same logical request twice, compare everything except known-noise fields.
 set -u
-export PATH=/srv/hermes/tools/bin:$PATH
+TOOLS_BIN="${TOOLS_BIN:-$HOME/tools/bin}"
+export PATH="$TOOLS_BIN:$PATH"
 cd "$(cd "$(dirname "$0")/.." && pwd)"/opentelemetry-demo || exit 1
 
 CP=$(docker port checkout 5050/tcp | head -1 | sed 's/.*://')

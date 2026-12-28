@@ -32,7 +32,8 @@ esac
 [ -f "$PROTO" ] || { echo "proto not found: $PROTO" >&2; exit 2; }
 
 
-export PATH="/srv/hermes/tools/bin:$PATH"
+TOOLS_BIN="${TOOLS_BIN:-$HOME/tools/bin}"
+export PATH="$TOOLS_BIN:$PATH"
 command -v protoc >/dev/null || { echo "protoc missing — run scripts/protoc-unroot.sh" >&2; exit 2; }
 command -v goctl  >/dev/null || { echo "goctl missing — run make tools" >&2; exit 2; }
 

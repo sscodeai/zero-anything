@@ -17,7 +17,8 @@ export ZA_ROOT="$Z"
 # Phase 3 is the point. An exemption that suppresses genuine failures is worse
 # than no exemption: it makes a green verdict meaningless.
 set -u
-export PATH=/srv/hermes/tools/bin:$PATH
+TOOLS_BIN="${TOOLS_BIN:-$HOME/tools/bin}"
+export PATH="$TOOLS_BIN:$PATH"
 cd "$(cd "$(dirname "$0")/.." && pwd)" || exit 1
 
 ok=0
