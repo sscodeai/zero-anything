@@ -99,12 +99,13 @@ import sys
 p = sys.argv[1]
 s = open(p).read()
 old = '''	if _, err := c.svc.Cart.EmptyCart(ctx, &pb.EmptyCartRequest{UserId: userID}); err != nil {
-		return fmt.Errorf("failed to empty user cart during checkout: %+v", err)
+		return fmt.Errorf("failed to empty user cart during checkout: %w", err)
 	}'''
 if old not in s:
     print("    mutant anchor not found"); sys.exit(1)
 open(p, 'w').write(s.replace(old, '	_ = userID // MUTANT: EmptyCart skipped, no error surfaced'))
 PY
+grep -q "MUTANT: EmptyCart skipped" "$LOGIC" || fail "mutant injection failed"
 bash scripts/build.sh >/dev/null 2>&1 || fail "build (mutant)"
 bash scripts/up-zero-checkout.sh >/dev/null 2>&1
 sleep 8

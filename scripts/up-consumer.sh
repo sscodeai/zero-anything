@@ -23,12 +23,32 @@ BOOT=kafka:9092
 kt() { docker exec kafka "$BIN/kafka-topics.sh" --bootstrap-server "$BOOT" "$@" 2>/dev/null; }
 
 echo "[1] kafka"
-docker compose -f compose.yaml -f "$ZA_ROOT/deploy/kafka-overlay.yaml" up -d kafka >/dev/null 2>&1
-for _ in $(seq 1 40); do
+kafka_healthy() {
+  [ "$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' kafka 2>/dev/null || true)" = "healthy" ]
+}
+if ! kafka_healthy; then
+  docker compose -f compose.yaml -f "$ZA_ROOT/deploy/kafka-overlay.yaml" -f "$ZA_ROOT/deploy/zero-override.yaml" \
+    up -d --no-deps --force-recreate kafka >/dev/null 2>&1
+fi
+for _ in $(seq 1 60); do
+  kafka_healthy && break
+  sleep 2
+done
+if ! kafka_healthy; then
+  echo "    kafka container is not healthy" >&2
+  docker logs kafka 2>&1 | tail -10 >&2
+  exit 1
+fi
+for _ in $(seq 1 30); do
   grep -qx __consumer_offsets < <(kt --list) && break
   sleep 2
 done
-grep -qx __consumer_offsets < <(kt --list) || { echo "    kafka never became reachable at $BOOT" >&2; exit 1; }
+if ! grep -qx __consumer_offsets < <(kt --list); then
+  echo "    kafka broker never became reachable at $BOOT" >&2
+  timeout 10 docker exec kafka "$BIN/kafka-topics.sh" --bootstrap-server "$BOOT" --list 2>&1 | tail -6 >&2 || true
+  docker logs kafka 2>&1 | tail -8 >&2
+  exit 1
+fi
 echo "    reachable"
 
 echo "[2] topic"
