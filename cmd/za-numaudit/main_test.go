@@ -134,3 +134,11 @@ func TestDemoDescriptorHasFieldsForTest(t *testing.T) {
 		t.Fatalf("demo descriptor missing units field: %v", truth)
 	}
 }
+
+func TestRunVersionFlag(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	code := Run(context.Background(), []string{"--version"}, &stdout, &stderr)
+	if code != 0 || !strings.HasPrefix(stdout.String(), "zero-anything ") {
+		t.Fatalf("code=%d stdout=%q stderr=%q", code, stdout.String(), stderr.String())
+	}
+}

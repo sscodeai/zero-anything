@@ -1,0 +1,114 @@
+name: Manual Filler Proofs
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "Agent-driven proof to run against the live filler"
+        required: true
+        default: retry
+        type: choice
+        options:
+          - retry
+          - loop
+
+permissions:
+  contents: read
+
+concurrency:
+  group: manual-filler-${{ inputs.target }}
+  cancel-in-progress: false
+
+jobs:
+  filler-proof:
+    name: Filler proof - ${{ inputs.target }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: 'go.mod'
+          cache: true
+
+      # The pi filler CLI is an external agent binary and is not installed by this workflow.
+      # Run this manual workflow from a runner image that provides `pi` and `timeout`, and
+      # configure OPENCODE_GO_API_KEY as a repository secret.
+      - name: verify filler prerequisites
+        env:
+          OPENCODE_GO_API_KEY: ${{ secrets.OPENCODE_GO_API_KEY }}
+        run: |
+          if [ -z "$OPENCODE_GO_API_KEY" ]; then
+            echo "::error::OPENCODE_GO_API_KEY repository secret is not configured." >&2
+            exit 1
+          fi
+          if ! command -v pi >/dev/null 2>&1; then
+            echo "::error::The pi filler CLI must be installed on the runner before this manual workflow can run." >&2
+            exit 1
+          fi
+          if ! command -v timeout >/dev/null 2>&1; then
+            echo "::error::timeout (coreutils) is required by the filler invocation." >&2
+            exit 1
+          fi
+
+      - name: install tools
+        env:
+          GRPCURL_VERSION: v1.9.4
+          GOCTL_VERSION: v1.11.0
+          BUF_VERSION: v1.76.0
+          PROTOC_GEN_GO_VERSION: v1.36.12
+          PROTOC_GEN_GO_GRPC_VERSION: v1.6.2
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y protobuf-compiler
+          GOBIN=$HOME/tools/bin go install "github.com/fullstorydev/grpcurl/cmd/grpcurl@${GRPCURL_VERSION}"
+          GOBIN=$HOME/tools/bin go install "github.com/zeromicro/go-zero/tools/goctl@${GOCTL_VERSION}"
+          GOBIN=$HOME/tools/bin go install "github.com/bufbuild/buf/cmd/buf@${BUF_VERSION}"
+          GOBIN=$HOME/tools/bin go install "google.golang.org/protobuf/cmd/protoc-gen-go@${PROTOC_GEN_GO_VERSION}"
+          GOBIN=$HOME/tools/bin go install "google.golang.org/grpc/cmd/protoc-gen-go-grpc@${PROTOC_GEN_GO_GRPC_VERSION}"
+          echo "$HOME/tools/bin" >> "$GITHUB_PATH"
+
+      - name: clone the target system
+        run: |
+          git clone --depth 1 https://github.com/open-telemetry/opentelemetry-demo.git \
+            opentelemetry-demo
+
+      - name: build
+        run: bash scripts/build.sh
+
+      - name: prepare chain and baseline
+        run: |
+          bash scripts/up-checkout.sh >/dev/null 2>&1
+          for _ in $(seq 1 40); do
+            if docker port checkout 5050/tcp >/dev/null 2>&1 \
+              && docker port cart 7070/tcp >/dev/null 2>&1; then
+              break
+            fi
+            sleep 1
+          done
+          bash scripts/up-grpc-doubles.sh >/dev/null 2>&1
+          sleep 6
+          rm -f journal/journal.jsonl
+          touch journal/journal.jsonl
+          chmod 666 journal/journal.jsonl
+          ./bin/za-gate --record \
+            --topology testdata/topology.json \
+            --cases testdata/cases.json \
+            --baseline out/baseline-pay.json
+
+      - name: run filler proof
+        env:
+          OPENCODE_GO_API_KEY: ${{ secrets.OPENCODE_GO_API_KEY }}
+        run: make ${{ inputs.target }}
+
+      - name: upload artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: filler-proof-${{ inputs.target }}
+          path: |
+            out/migrate/**
+            out/v-*.json
+            out/baseline*.json
+          if-no-files-found: ignore

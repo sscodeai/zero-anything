@@ -21,6 +21,7 @@ import (
 
 	"github.com/sscodeai/zero-anything/internal/bigquery"
 	"github.com/sscodeai/zero-anything/internal/descread"
+	buildversion "github.com/sscodeai/zero-anything/internal/version"
 )
 
 // writef and writeln write to the streams passed to Run. Stream write failures are
@@ -36,6 +37,10 @@ func writeln(w io.Writer, args ...any) {
 // Run executes the numeric audit with explicit arguments and streams and returns the
 // process exit code instead of calling os.Exit inside the package.
 func Run(_ context.Context, args []string, stdout, stderr io.Writer) int {
+	if len(args) > 0 && (args[0] == "--version" || args[0] == "-version") {
+		writeln(stdout, buildversion.String())
+		return 0
+	}
 	descPath := "testdata/demo.desc"
 	if len(args) > 0 {
 		descPath = args[0]

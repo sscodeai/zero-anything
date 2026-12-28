@@ -9,6 +9,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	buildversion "github.com/sscodeai/zero-anything/internal/version"
 )
 
 // chainFromTopology builds the runtime view the observation code needs. Every address
@@ -69,6 +71,7 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		"surfaces that must each appear when recording; defaults to the topology's")
 	removalsPath := fs.String("expected-removals", "",
 		"JSON file declaring internal edges a repartition is allowed to remove")
+	showVersion := fs.Bool("version", false, "print build version and exit")
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return 0
@@ -76,6 +79,10 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 
+	if *showVersion {
+		writeln(stdout, buildversion.String())
+		return 0
+	}
 	if !*doRecord && !*doCheck {
 		writeln(stderr, "usage: za-gate --record | --check  [--topology t.json] [--cases c.json]")
 		return 2

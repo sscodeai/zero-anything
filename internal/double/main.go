@@ -19,6 +19,8 @@ import (
 	"path/filepath"
 	"sync"
 	"time"
+
+	buildversion "github.com/sscodeai/zero-anything/internal/version"
 )
 
 // Journal is a single recorded inbound request.
@@ -181,7 +183,7 @@ func round2(f float64) float64 {
 // Run starts the configured HTTP or gRPC double and returns the process exit code.
 // It parses flags from args and writes logs to stderr instead of terminating the
 // process from inside the package.
-func Run(ctx context.Context, args []string, _ io.Writer, stderr io.Writer) int {
+func Run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("za-double", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 
@@ -190,11 +192,17 @@ func Run(ctx context.Context, args []string, _ io.Writer, stderr io.Writer) int 
 	journal := fs.String("journal", "", "JSONL journal path")
 	mutation := fs.String("mutation", "", "mutation to apply")
 	upstream := fs.String("upstream", "", "upstream address for a gRPC double to forward to")
+	showVersion := fs.Bool("version", false, "print build version and exit")
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return 0
 		}
 		return 2
+	}
+
+	if *showVersion {
+		_, _ = fmt.Fprintln(stdout, buildversion.String())
+		return 0
 	}
 
 	logger := log.New(stderr, "", log.LstdFlags)
