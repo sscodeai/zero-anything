@@ -23,6 +23,7 @@ import (
 	"time"
 
 	"github.com/sscodeai/zero-anything/internal/h2probe"
+	buildversion "github.com/sscodeai/zero-anything/internal/version"
 )
 
 // writef and writeln write to the streams passed to Run. Stream write failures are
@@ -48,11 +49,17 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	protoFile := fs.String("proto", "", "proto file name, relative to import-path")
 	timeout := fs.Duration("timeout", 8*time.Second, "probe timeout")
 	rawHex := fs.String("raw-hex", "", "pre-encoded request message as hex (skips protoc)")
+	showVersion := fs.Bool("version", false, "print build version and exit")
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return 0
 		}
 		return 2
+	}
+
+	if *showVersion {
+		writeln(stdout, buildversion.String())
+		return 0
 	}
 
 	if *addr == "" || *method == "" {

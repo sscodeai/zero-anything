@@ -131,3 +131,17 @@ func TestPrintVerdictsWritesToProvidedStream(t *testing.T) {
 		}
 	}
 }
+
+func TestRunVersionFlag(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	code := Run(context.Background(), []string{"--version"}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("version exit code = %d, want 0; stderr=%q", code, stderr.String())
+	}
+	if !strings.HasPrefix(stdout.String(), "zero-anything ") {
+		t.Fatalf("version output = %q", stdout.String())
+	}
+	if stderr.Len() != 0 {
+		t.Fatalf("stderr = %q, want empty", stderr.String())
+	}
+}

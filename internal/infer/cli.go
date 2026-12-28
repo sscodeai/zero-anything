@@ -18,6 +18,7 @@ import (
 	"strings"
 
 	"github.com/sscodeai/zero-anything/internal/protodraft"
+	buildversion "github.com/sscodeai/zero-anything/internal/version"
 )
 
 // Defaults for the generated proto. The package name has to be a legal proto identifier and
@@ -73,6 +74,12 @@ func writeln(w io.Writer, args ...any) {
 // Run derives the drafts with explicit arguments and streams and returns the
 // process exit code instead of calling os.Exit from inside the package.
 func Run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
+	for _, a := range args {
+		if a == "--version" || a == "-version" {
+			writeln(stdout, buildversion.String())
+			return 0
+		}
+	}
 	root := ".."
 	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
 		root = args[0]
