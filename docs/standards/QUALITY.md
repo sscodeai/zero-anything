@@ -82,18 +82,19 @@ complements, and never replaces, `make ci` and the gate job.
 
 ## Baseline and targets
 
-Measured on 2026-12-19 after the core test and refactor series:
+Measured on 2026-12-25 after adding service and double handler tests:
 
 - golangci-lint: 0 issues.
 - govulncheck: no vulnerabilities.
-- Unit coverage: total 41.1%. Per-package: `internal/apidraft` 89.8%,
-  `internal/bigquery` 60.6%, `internal/descread` 100.0%, `internal/double` 30.3%,
+- Unit coverage: total 46.8%. Per-package: `internal/apidraft` 89.8%,
+  `internal/bigquery` 60.6%, `internal/descread` 100.0%, `internal/double` 47.7%,
   `internal/gate` 60.1%, `internal/h2probe` 75.4%, `internal/infer` 80.2%,
-  `internal/protodraft` 95.0%. `scripts/cover-gate.sh` enforces regression floors
-  just below these values; `services/*` remain covered by Docker acceptance proofs
-  and are not listed in the unit floor table.
-- Docker e2e proofs were not rerun during this series. The CI gate job remains the
-  source of truth for behavioural parity.
+  `internal/protodraft` 95.0%, `services/checkout/internal/logic` 73.7%,
+  `services/logistics/internal/logic` 95.6%. `scripts/cover-gate.sh` enforces
+  regression floors just below these values for every listed package, including
+  the service logic packages.
+- Docker e2e proofs remain covered by the PR `gate` job and the nightly proof
+  matrix; the unit floors complement, and never replace, those behavioural proofs.
 
 ## Skills workflow
 

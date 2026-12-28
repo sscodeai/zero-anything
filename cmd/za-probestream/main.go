@@ -12,8 +12,10 @@ import (
 	"bytes"
 	"context"
 	"encoding/hex"
+	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"os/signal"
@@ -23,24 +25,41 @@ import (
 	"github.com/sscodeai/zero-anything/internal/h2probe"
 )
 
-func main() {
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
-	defer stop()
-	addr := flag.String("addr", "", "host:port of the gRPC server")
-	method := flag.String("method", "", "fully-qualified method, pkg.Service/Method")
-	reqMsg := flag.String("request-msg", "", "fully-qualified request message type, e.g. oteldemo.ConvertCurrencyRequest")
-	body := flag.String("d", "{}", "JSON request body")
-	protoDir := flag.String("import-path", "", "proto import path")
-	protoFile := flag.String("proto", "", "proto file name, relative to import-path")
-	timeout := flag.Duration("timeout", 8*time.Second, "probe timeout")
-	rawHex := flag.String("raw-hex", "", "pre-encoded request message as hex (skips protoc)")
-	flag.Parse()
+// writef and writeln write to the streams passed to Run. Stream write failures are
+// deliberately ignored: they cannot change the probe result or exit code.
+func writef(w io.Writer, format string, args ...any) {
+	_, _ = fmt.Fprintf(w, format, args...)
+}
+
+func writeln(w io.Writer, args ...any) {
+	_, _ = fmt.Fprintln(w, args...)
+}
+
+// Run executes the stream probe with explicit arguments and streams and returns the
+// process exit code instead of calling os.Exit inside the package.
+func Run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
+	fs := flag.NewFlagSet("za-probestream", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	addr := fs.String("addr", "", "host:port of the gRPC server")
+	method := fs.String("method", "", "fully-qualified method, pkg.Service/Method")
+	reqMsg := fs.String("request-msg", "", "fully-qualified request message type, e.g. oteldemo.ConvertCurrencyRequest")
+	body := fs.String("d", "{}", "JSON request body")
+	protoDir := fs.String("import-path", "", "proto import path")
+	protoFile := fs.String("proto", "", "proto file name, relative to import-path")
+	timeout := fs.Duration("timeout", 8*time.Second, "probe timeout")
+	rawHex := fs.String("raw-hex", "", "pre-encoded request message as hex (skips protoc)")
+	if err := fs.Parse(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return 0
+		}
+		return 2
+	}
 
 	if *addr == "" || *method == "" {
-		fmt.Fprintln(os.Stderr,
+		writeln(stderr,
 			"usage: za-probestream -addr host:port -method pkg.Svc/Method \\\n"+
 				"         (-request-msg pkg.Msg -import-path dir -proto file [-d json] | -raw-hex HEX)")
-		os.Exit(2)
+		return 2
 	}
 
 	var msg []byte
@@ -51,26 +70,33 @@ func main() {
 		// slim container attached to the compose network.
 		msg, err = hex.DecodeString(strings.TrimSpace(*rawHex))
 		if err != nil {
-			fmt.Fprintf(os.Stderr, "decode -raw-hex: %v\n", err)
-			os.Exit(2)
+			writef(stderr, "decode -raw-hex: %v\n", err)
+			return 2
 		}
 	case *reqMsg == "" || *protoDir == "" || *protoFile == "":
-		fmt.Fprintln(os.Stderr, "-request-msg, -import-path and -proto are required unless -raw-hex is given")
-		os.Exit(2)
+		writeln(stderr, "-request-msg, -import-path and -proto are required unless -raw-hex is given")
+		return 2
 	default:
 		msg, err = encode(ctx, *protoDir, *protoFile, *reqMsg, *body)
 		if err != nil {
-			fmt.Fprintf(os.Stderr, "encode request: %v\n", err)
-			os.Exit(2)
+			writef(stderr, "encode request: %v\n", err)
+			return 2
 		}
 	}
 
 	v, err := h2probe.Probe(ctx, *addr, *method, msg, *timeout, nil)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "probe: %v\n", err)
-		os.Exit(2)
+		writef(stderr, "probe: %v\n", err)
+		return 2
 	}
-	fmt.Printf("%-46s %-10s %2d message(s)  %s\n", *method, v.Kind, v.Messages, v.Detail)
+	writef(stdout, "%-46s %-10s %2d message(s)  %s\n", *method, v.Kind, v.Messages, v.Detail)
+	return 0
+}
+
+func main() {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	defer stop()
+	os.Exit(Run(ctx, os.Args[1:], os.Stdout, os.Stderr))
 }
 
 // encode turns a JSON body into protobuf wire bytes using `protoc --encode`.
