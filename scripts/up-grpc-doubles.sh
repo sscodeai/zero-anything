@@ -16,6 +16,11 @@ export ZA_ROOT="$Z"
 export DEMO_VERSION=3.1.0
 cd "$Z/opentelemetry-demo" || exit 1
 
+# Proofs that use this chain also declare the HTTP edges through quote and email, so
+# bring up the HTTP doubles from a clean mutation state as part of the same setup.
+export DOUBLE_QUOTE_MUTATION=""
+export DOUBLE_MAIL_MUTATION=""
+
 # The originals occupy the names the doubles need.
 docker compose -f compose.yaml rm -sf cart currency payment >/dev/null 2>&1
 docker rm -f cart currency payment >/dev/null 2>&1
@@ -28,9 +33,11 @@ docker compose \
   -f "$Z/deploy/grpc-doubles-overlay.yaml" \
   up -d cart-real currency-real payment-real cart currency payment >/dev/null 2>&1
 
+bash "$Z/scripts/up-doubles.sh" >/dev/null 2>&1
+
 for _ in $(seq 1 40); do
   ok=1
-  for p in "cart 7070" "currency 7001" "payment 50051"; do
+  for p in "cart 7070" "currency 7001" "payment 50051" "quote 8090" "email 6060"; do
     set -- $p
     docker port "$1" "$2/tcp" >/dev/null 2>&1 || ok=0
   done

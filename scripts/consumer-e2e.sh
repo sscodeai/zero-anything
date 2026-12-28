@@ -52,12 +52,12 @@ for p in sys.argv[1:]:
     out.extend(json.load(open(p)))
 json.dump(out, open('/tmp/za-cases-all.json', 'w'), indent=2)
 PYEOF
-grep -qx accounting < <(docker ps --format '{{.Names}}')   || fail "accounting container is not running (scripts/up-consumer.sh)"
 # The topic and the consumer group are not durable across a chain rebuild (acceptance
 # recreates kafka), so bring them up rather than assuming. A missing topic makes the group have
 # no row at all, which reads as "consumer broken" instead of "consumer never started".
 bash scripts/up-consumer.sh > /tmp/za-cons-up.log 2>&1 || {
   tail -6 /tmp/za-cons-up.log; fail "could not bring up the consumer"; }
+grep -qx accounting < <(docker ps --format '{{.Names}}')   || fail "accounting container is not running after scripts/up-consumer.sh"
 python3 - <<'PYEOF'
 import json,sys
 out=[]
