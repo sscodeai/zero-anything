@@ -71,9 +71,12 @@ echo "clean exit=$? $(grep 'cases green' /tmp/total-clean.log)"
 
 echo
 echo "=== 4. drop the quantity multiplier: must go red on the charge amount ==="
-sed -i 's|total = mustSum(total, multiply(it.GetCost(), uint32(it.GetItem().GetQuantity())))|total = mustSum(total, it.GetCost())|' \
+sed -i 's|multPrice := multiply(it.GetCost(), uint32(it.GetItem().GetQuantity()))|multPrice := it.GetCost()|' \
   services/checkout/internal/logic/checkout.go
-if go build ./... > /tmp/total-build.log 2>&1; then
+if ! grep -q "multPrice := it.GetCost()" services/checkout/internal/logic/checkout.go; then
+  echo "RESULT: mutation not applied — the multiply call anchor changed"
+  fail=1
+elif go build ./... > /tmp/total-build.log 2>&1; then
   bash "$Z/scripts/build.sh" >/dev/null 2>&1
   bash "$Z/scripts/up-zero-checkout.sh" >/dev/null 2>&1
   sleep 7
