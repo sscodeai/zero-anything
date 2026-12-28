@@ -20,26 +20,19 @@ cd "$Z/opentelemetry-demo" || exit 1
 BIN=/opt/kafka/bin
 BOOT=kafka:9092
 
-kt() { docker exec kafka "$BIN/kafka-topics.sh" --bootstrap-server "$BOOT" "$@" 2>/dev/null; }
+kt() { timeout 10 docker exec kafka "$BIN/kafka-topics.sh" --bootstrap-server "$BOOT" "$@" 2>/dev/null; }
 
 echo "[1] kafka"
-kafka_healthy() {
-  [ "$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' kafka 2>/dev/null || true)" = "healthy" ]
+kafka_running() {
+  [ "$(docker inspect -f '{{.State.Running}}' kafka 2>/dev/null || true)" = "true" ]
 }
-if ! kafka_healthy; then
+if ! kafka_running; then
   docker compose -f compose.yaml -f "$ZA_ROOT/deploy/kafka-overlay.yaml" -f "$ZA_ROOT/deploy/zero-override.yaml" \
-    up -d --no-deps --force-recreate kafka >/dev/null 2>&1
+    up -d --no-deps kafka >/dev/null 2>&1
 fi
+# The upstream image's healthcheck is not a reliable broker-readiness signal; probe the
+# broker directly with a bounded kafka-topics call instead.
 for _ in $(seq 1 60); do
-  kafka_healthy && break
-  sleep 2
-done
-if ! kafka_healthy; then
-  echo "    kafka container is not healthy" >&2
-  docker logs kafka 2>&1 | tail -10 >&2
-  exit 1
-fi
-for _ in $(seq 1 30); do
   grep -qx __consumer_offsets < <(kt --list) && break
   sleep 2
 done
