@@ -131,7 +131,8 @@ echo "[3] restart the consumer, expect green again"
 docker start accounting >/dev/null 2>&1 || fail "could not restart accounting"
 echo "    waiting for the group to catch up"
 for _ in $(seq 1 30); do
-  lag=$(docker exec kafka /opt/kafka/bin/kafka-consumer-groups.sh \
+  lag=$(timeout 30 docker exec -e KAFKA_OPTS= kafka \
+          /opt/kafka/bin/kafka-consumer-groups.sh \
           --bootstrap-server kafka:9092 --describe --group accounting 2>/dev/null \
         | awk '$2=="orders"{print $6}' | head -1)
   [ "${lag:-0}" = "0" ] && break
