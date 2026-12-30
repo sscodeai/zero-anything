@@ -5,12 +5,12 @@ changes small, reviewable, and backed by evidence.
 
 ## Development setup
 
-Requirements: Go 1.26.12 (from `go.mod`), git, and optionally Docker for the
-end-to-end proofs.
+Requirements: Go 1.26.12 (from `go.mod`), git, shellcheck, and optionally Docker
+for the end-to-end proofs.
 
 ```sh
-make tools     # grpcurl, goctl, and buf at pinned versions
-make ci        # fast gate: formatting, vet, lint, tests, coverage, vuln, tidy, hygiene
+make tools     # grpcurl, goctl, buf, and protoc generators at pinned versions
+make ci        # fast gate: formatting, vet, lint, shellcheck, proto, tests, coverage, vuln, tidy, hygiene
 make quality   # the same code-quality checks without the hygiene audit
 ```
 
