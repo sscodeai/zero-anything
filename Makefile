@@ -6,7 +6,7 @@
 SHELL := /bin/bash
 Z := $(CURDIR)
 
-.PHONY: help build tools test test-race cover vet fmt lint vuln tidy-check quality acceptance mutants repartition infer grpc state total loop hygiene clean ci
+.PHONY: help build tools test test-race cover vet fmt lint shellcheck proto-check vuln tidy-check quality acceptance mutants repartition infer grpc state total consumer multi-entry loop hygiene clean ci typebench numaudit infer-proto scaffold retry
 
 help: ## show this help
 	@grep -hE '^[a-z-]+:.*##' $(MAKEFILE_LIST) | sed 's/:.*##/\t/' | column -t -s $$'\t'
@@ -14,7 +14,7 @@ help: ## show this help
 build: ## build every binary into bin/
 	@bash scripts/build.sh
 
-tools: ## install the external tools the proofs need (grpcurl, goctl, buf)
+tools: ## install the external tools the proofs need (grpcurl, goctl, buf, protoc generators)
 	@bash scripts/install-tools.sh
 
 test: ## unit tests
@@ -36,6 +36,18 @@ lint: ## static analysis with golangci-lint
 	@command -v golangci-lint >/dev/null 2>&1 || { echo "golangci-lint not found: https://golangci-lint.run/docs/welcome/install/"; exit 1; }
 	@golangci-lint run ./...
 
+shellcheck: ## lint shell scripts at warning severity
+	@command -v shellcheck >/dev/null 2>&1 || { echo "shellcheck not found: https://www.shellcheck.net/"; exit 1; }
+	@shellcheck -S warning scripts/*.sh
+
+proto-check: ## lint protobuf and fail on generated-code drift
+	@command -v buf >/dev/null 2>&1 || { echo "buf not found: run make tools"; exit 1; }
+	@command -v protoc-gen-go >/dev/null 2>&1 || { echo "protoc-gen-go not found: run make tools"; exit 1; }
+	@command -v protoc-gen-go-grpc >/dev/null 2>&1 || { echo "protoc-gen-go-grpc not found: run make tools"; exit 1; }
+	@cd services/checkout && buf lint
+	@cd services/checkout && buf generate
+	@git diff --exit-code -- services/checkout/gen
+
 vuln: ## scan dependencies and the standard library for known vulnerabilities
 	@command -v govulncheck >/dev/null 2>&1 || { echo "govulncheck not found: go install golang.org/x/vuln/cmd/govulncheck@v1.11.0"; exit 1; }
 	@govulncheck ./...
@@ -43,7 +55,7 @@ vuln: ## scan dependencies and the standard library for known vulnerabilities
 tidy-check: ## fail if go.mod or go.sum are not tidy
 	@go mod tidy -diff
 
-quality: fmt vet lint test-race cover vuln tidy-check ## full local quality gate
+quality: fmt vet lint shellcheck proto-check test-race cover vuln tidy-check ## full local quality gate
 
 fmt: ## fail if anything is unformatted
 	@out=$$(gofmt -l cmd internal services 2>/dev/null); \
@@ -103,4 +115,4 @@ loop: ## full migration loop from the skeleton (pi fills, gate judges)
 clean: ## remove build output and gate artefacts
 	@rm -rf bin out/v-*.json journal/*.jsonl
 
-ci: quality hygiene ## what CI runs before the Docker jobs
+ci: quality hygiene ## what CI runs before the Docker jobs (including shellcheck and proto checks)
