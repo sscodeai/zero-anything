@@ -14,9 +14,9 @@ than its README (audit: `docs/audit-go-anything.md`).
 |---|---|---|
 | go-zero target | **zero references.** `grep -ri "go-zero\|zeromicro\|goctl"` over all `*.go` and `*.md` returns nothing | the target; `checkout` rewritten on `zrpc`, `logistics` on `rest` |
 | Gin target | **zero references** to `gin-gonic` | not built (deliberately — see below) |
-| Service topology | no model; units are functions or one whole app | partial: the chain is gated as one system, with declared internal removals |
+| Service topology | no model; units are functions or one whole app | declared topology: services, entry points, edges, state probes and consumers as data |
 | Service repartition | not a concept; its roadmap item 9 is "Express → Go (or chi/Gin)" | **proven**: `shipping`+`quote` merged, gate green, hop reported |
-| External dependency replay | roadmap item 7, **not done** | done for the two plain-HTTP leaves (journal + mutation) |
+| External dependency replay | roadmap item 7, **not done** | done for the chain's HTTP leaves and gRPC edges (journaled forwarding doubles + mutation) |
 | `.api` synthesis | absent | proven end to end (synthesis, inference, review) |
 
 Its unique strength is breadth: eleven source languages, an Android path, WASM
@@ -50,9 +50,9 @@ drifted.
 
 ## What neither project has
 
-- A service-topology model good enough to say *which* boundary change caused a failure
-- Replay of gRPC downstreams (both double HTTP; gRPC is observed indirectly here)
+- Fleet-scale composition of multiple topologies, baselines and case sets in one run
 - Query parameters, path templates, status codes or error responses in inference
+- Non-Kafka queues and scheduled-job observation
 - A usable review UI for a large inferred surface
 
 Stating these plainly is more useful than a feature matrix that implies completeness.

@@ -10,26 +10,28 @@ That single decision drives every other choice here. It is also what makes servi
 repartition possible: merging two services deletes an internal edge on purpose, and a
 gate that watched internal edges would call that a regression.
 
-## Three layers
+## Five signal surfaces
 
 ```
                     ┌─────────────────────────┐
                     │   the client's view     │   ← the only thing compared
                     └─────────────────────────┘
                                  ▲
-        ┌────────────────────────┼────────────────────────┐
-        │                        │                        │
-   response                 downstream_http             kafka
-   (canonical JSON)      (method, path, body, reply)  (masked event)
-        │                        │                        │
-   ┌────┴────┐              ┌────┴────┐              ┌────┴────┐
-   │ gRPC    │              │ doubles │              │ broker  │
-   │ entry   │              │ journal │              │ topic   │
-   └─────────┘              └─────────┘              └─────────┘
+     ┌───────────────┬───────────┼───────────┬───────────────┐
+     │               │           │           │               │
+ response     downstream_http   kafka      state          consumer
+ canonical JSON  HTTP + gRPC  masked event  Redis/Postgres  offset delta
+     │               │           │           │               │
+  ┌──┴──┐        ┌───┴───┐   ┌───┴───┐   ┌───┴───┐      ┌────┴────┐
+  │ gRPC│        │doubles│   │broker │   │probes │      │  group  │
+  │entry│        │journal│   │topic  │   │       │      │ offsets │
+  └─────┘        └───────┘   └───────┘   └───────┘      └─────────┘
 ```
 
-**Observation** (`internal/gate/observe.go`) takes one request, drives the live system,
-and collects signals from all three surfaces.
+**Observation** (`internal/gate/observe.go`) drives one request or multi-entry `steps`
+window against the live system and collects signals from all five surfaces: canonical
+response, journaled outbound calls, Kafka events, declared state probes, and committed
+consumer-group offsets.
 
 **Canonicalisation** (`internal/gate/signal.go`) re-encodes every payload with sorted
 keys and masks the measured noise fields. Masking replaces a *value* and keeps the
@@ -39,17 +41,20 @@ keys and masks the measured noise fields. Masking replaces a *value* and keeps t
 and reports MISSING / EXTRA / CHANGED. The surface tag is what makes a failure
 actionable: "the mail body changed" is a different bug from "the response changed".
 
-## Why three surfaces, and not one
+## Why five surfaces, and not one
 
 | Mutant | Caught by |
 |---|---|
 | shipping quote one cent too high | `response` + `downstream_http` |
 | quote service returns `{}` | `response` + `downstream_http` + `kafka` |
 | confirmation mail silently dropped | **`downstream_http` only** |
+| `EmptyCart` accepted and ignored | **`state` only** |
+| accounting consumer stopped | **`consumer` only** |
 
-The third is the argument. A gate watching only the response sees a byte-identical
-success and passes a system that stopped sending receipts. Each surface must have at
-least one mutant only it can detect, or it is decoration.
+A gate watching only the response sees a byte-identical success and passes a system
+that stopped sending receipts, failed to clear persisted state, or stopped processing
+published events. Each surface must have at least one mutant only it can detect, or it
+is decoration.
 
 ## Expected removals: a declaration, not a suppression
 

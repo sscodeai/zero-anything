@@ -54,11 +54,13 @@ G115 is handled inline at the binary framing and migrated quantity conversion si
 
 ## CI mapping
 
-`.github/workflows/ci.yml` build job runs gofmt, vet, golangci-lint v2.16.0, build,
+`.github/workflows/ci.yml` build job runs gofmt, `shellcheck -S warning scripts/*.sh`,
+vet, golangci-lint v2.16.0, build,
 `go test -race -shuffle=on -coverprofile=cover.out ./...`, enforces the per-package
 coverage floors in `scripts/cover-gate.sh`, uploads the coverage artifact, runs
 govulncheck v1.11.0, and verifies `go mod tidy -diff`. The gate job runs the
-Docker-backed acceptance, repartition, and infer proofs unchanged.
+Docker-backed acceptance, repartition, and infer proofs unchanged, after materialising
+the target source with the pinned `scripts/clone-demo.sh`.
 
 - `proto` job runs `buf lint` (with the documented upstream-contract exceptions in
   `services/checkout/buf.yaml`) and `buf generate`, then fails on any diff under
