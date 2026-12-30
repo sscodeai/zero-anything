@@ -44,13 +44,13 @@ func (r *grpcRecorder) record(service, method string, req, reply proto.Message) 
 	mar := protojson.MarshalOptions{EmitUnpopulated: true}
 
 	body := json.RawMessage("{}")
-	if req != nil {
+	if !nilMessage(req) {
 		if b, err := mar.Marshal(req); err == nil {
 			body = b
 		}
 	}
 	replyJSON := json.RawMessage("{}")
-	if reply != nil {
+	if !nilMessage(reply) {
 		if b, err := mar.Marshal(reply); err == nil {
 			replyJSON = b
 		}
@@ -63,6 +63,15 @@ func (r *grpcRecorder) record(service, method string, req, reply proto.Message) 
 		Body:    body,
 		Reply:   replyJSON,
 	})
+}
+
+// nilMessage reports whether m is nil, including a typed nil pointer held in the
+// proto.Message interface (the common shape when a forwarding call returns nil, err).
+func nilMessage(m proto.Message) bool {
+	if m == nil {
+		return true
+	}
+	return !m.ProtoReflect().IsValid()
 }
 
 // --- cart ---
@@ -193,6 +202,7 @@ func ServeGRPC(ctx context.Context, listen, kind, upstream, journalPath string, 
 
 	conn, err := grpc.NewClient(upstream, grpc.WithTransportCredentials(insecure.NewCredentials()))
 	if err != nil {
+		_ = lis.Close()
 		return fmt.Errorf("dial upstream %s: %w", upstream, err)
 	}
 
@@ -210,7 +220,9 @@ func ServeGRPC(ctx context.Context, listen, kind, upstream, journalPath string, 
 			inner: pb.NewPaymentServiceClient(conn), rec: rec, mutate: mutate,
 		})
 	default:
-		return fmt.Errorf("unknown grpc double kind %q (want cart or currency)", kind)
+		_ = conn.Close()
+		_ = lis.Close()
+		return fmt.Errorf("unknown grpc double kind %q (want cart, currency or payment)", kind)
 	}
 	return srv.Serve(lis)
 }

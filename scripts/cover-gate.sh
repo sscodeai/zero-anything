@@ -13,10 +13,10 @@ PROFILE="${1:-out/cover.out}"
 
 THRESHOLDS="
 internal/apidraft 85
-internal/bigquery 55
+internal/bigquery 82
 internal/descread 95
-internal/double 40
-internal/gate 55
+internal/double 78
+internal/gate 66
 internal/h2probe 70
 internal/infer 75
 internal/protodraft 90

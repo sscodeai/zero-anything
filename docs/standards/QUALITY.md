@@ -84,15 +84,16 @@ complements, and never replaces, `make ci` and the gate job.
 
 ## Baseline and targets
 
-Measured on 2026-12-28 after adding service, double, and command tests:
+Measured on 2026-12-30 after adding gRPC double, numeric-audit entry-point, and
+consumer/state probe tests:
 
 - golangci-lint: 0 issues.
 - govulncheck: no vulnerabilities.
-- Unit coverage: total 51.1%. Per-package: `internal/apidraft` 89.8%,
-  `internal/bigquery` 60.6%, `internal/descread` 100.0%, `internal/double` 49.1%,
-  `internal/gate` 60.3%, `internal/h2probe` 75.4%, `internal/infer` 80.3%,
+- Unit coverage: total 55.9%. Per-package: `internal/apidraft` 89.8%,
+  `internal/bigquery` 88.3%, `internal/descread` 100.0%, `internal/double` 84.3%,
+  `internal/gate` 71.4%, `internal/h2probe` 75.4%, `internal/infer` 80.3%,
   `internal/version` 95.7%, `internal/protodraft` 95.0%,
-  `cmd/za-numaudit` 79.6%, `cmd/za-probestream` 84.3%, `cmd/za-typebench` 88.2%,
+  `cmd/za-numaudit` 80.7%, `cmd/za-probestream` 85.5%, `cmd/za-typebench` 88.6%,
   `services/checkout/internal/logic` 73.7%, `services/logistics/internal/logic`
   95.6%. `scripts/cover-gate.sh` enforces regression floors just below these values
   for every listed package, including the service logic packages.
