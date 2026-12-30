@@ -15,8 +15,9 @@ make quality   # the same code-quality checks without the hygiene audit
 ```
 
 Docker-backed proofs are documented in `README.md` (`make acceptance`,
-`make repartition`, `make infer`, and the targets in `make help`). Unit tests in
-`make ci` must run without Docker; keep new pure logic testable on its own.
+`make repartition`, `make infer`, and the targets in `make help`). Materialise the
+pinned target source first with `bash scripts/clone-demo.sh`. Unit tests in `make ci`
+must run without Docker; keep new pure logic testable on its own.
 
 ## Agent skills
 

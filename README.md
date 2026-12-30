@@ -39,7 +39,9 @@ agent standards.
 ## The target it was proven on
 
 `open-telemetry/opentelemetry-demo` (Astronomy Shop) v3.1.0, checkout chain — chosen
-because it is genuinely heterogeneous rather than conveniently uniform.
+because it is genuinely heterogeneous rather than conveniently uniform. The source
+snapshot used by the proofs is pinned in `scripts/clone-demo.sh` so CI does not drift
+with upstream `main`.
 
 ```
 checkout (Go)
@@ -56,9 +58,9 @@ checkout (Go)
 Three transports, seven languages, eight edges, one entry point
 (`oteldemo.CheckoutService/PlaceOrder`, itself gRPC).
 
-## Four signal surfaces
+## Five signal surfaces
 
-The gate watches four independent classes of behaviour. Each is necessary; none
+The gate watches five independent classes of behaviour. Each is necessary; none
 subsumes the others.
 
 | Surface | What it captures | Why it is needed |
@@ -67,8 +69,9 @@ subsumes the others.
 | `downstream_http` | every outbound call — HTTP (method, path, body, reply) and gRPC (service, method, args, reply) | catches a dropped mail, a wrong quote, or a changed gRPC argument that the response happens not to reveal |
 | `kafka` | the order event, UUID-masked, as printable fields | catches a missing or corrupted message, which no response exposes |
 | `state` | declared persisted state, per case, from Redis or Postgres | catches work that never happened: data not written, or written and not cleared |
+| `consumer` | declared consumer-group committed-offset delta per case | catches a published message that was never processed |
 
-Each surface has at least one mutant only it can detect, or it is decoration. The three
+Each surface has at least one mutant only it can detect, or it is decoration. The four
 that prove it:
 
 - **`downstream_http` alone** — mail delivery silently dropped. The entry-point response is
@@ -76,6 +79,8 @@ that prove it:
 - **`downstream_http` alone** — a gRPC argument rewritten while the reply stays correct.
 - **`state` alone** — `EmptyCart` accepted and ignored. Response, mail and Kafka all
   correct; the cart is still populated.
+- **`consumer` alone** — the accounting consumer stopped. Responses, edges, Kafka event and
+  cart state all match; only the committed-offset delta moves from 1 to 0.
 
 ## Noise discipline
 
@@ -211,7 +216,7 @@ The full proof needs Docker and the demo's images:
 
 ```sh
 bash scripts/install-tools.sh   # grpcurl, goctl, buf
-git clone --depth 1 https://github.com/open-telemetry/opentelemetry-demo.git opentelemetry-demo
+bash scripts/clone-demo.sh      # pinned opentelemetry-demo source snapshot
 
 bash scripts/build.sh           # build every binary
 make acceptance                 # soundness + power on the split topology

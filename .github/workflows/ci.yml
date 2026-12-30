@@ -129,9 +129,7 @@ jobs:
           echo "$HOME/tools/bin" >> "$GITHUB_PATH"
 
       - name: clone the target system
-        run: |
-          git clone --depth 1 https://github.com/open-telemetry/opentelemetry-demo.git \
-            opentelemetry-demo
+        run: bash scripts/clone-demo.sh
 
       - name: build
         run: bash scripts/build.sh

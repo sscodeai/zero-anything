@@ -368,9 +368,10 @@ behavioural gate in one table.
 
 | Gap | Why it matters |
 |---|---|
-| — | the four surfaces below closed the async-consumer and multi-entry-point gaps |
-| Path templates, status codes, error responses in `.api` inference | the draft covers JSON bodies only |
-| Non-Kafka queues | — |
+| Path templates, status codes, error responses, headers in `.api` inference | the draft covers JSON bodies only |
+| Non-Kafka queues and scheduled jobs | only Kafka produce and consumer-group progress are observed |
+| Fleet-scale composition of topologies, baselines and case sets | a run gates one declared system |
+| Review UI for large inferred surfaces | `review.json` is answerable by hand or script |
 
 ### The migration loop: proving the pipeline, not the author
 
@@ -532,21 +533,21 @@ the system healed it.
 
 ### Verdict
 
-**It can gate a multi-service system today**, with these caveats: every service, edge and
-state check must be declared (there is no discovery), each case drives one entry point, and
-async consumers are not observed.
+**It can gate a multi-service system today**, with these caveats: every service, edge,
+state probe and consumer must be declared (there is no discovery), and one topology with one
+baseline/case set is gated per run. Cases may drive multiple declared entry points in one
+window, and consumer-group progress is observed as the fifth surface.
 
 That is enough to migrate a fleet **whose behaviour is expressed in RPC responses,
-outbound calls, messages and persisted state** — which covers most service consolidations,
-including the ones that move data ownership.
+outbound calls, messages, persisted state and consumer progress** — which covers most
+service consolidations, including the ones that move data ownership.
 
 ### Recommended next slice
 
-**Async consumer observation.** It is now the only surface with a proven-uncovered defect
-class: the gate sees a message *produced* but not *processed*. A consumer that stops
-consuming leaves every response, every outbound call, every message and every row
-identical — the work simply never happens. That is the same shape as the state gap, one
-level further downstream.
+The async-consumer, multi-entry-point, gRPC-edge, topology-as-data and traffic-to-proto
+gaps described below are closed and verified. See "The honest summary" at the end of this
+document for the remaining fleet-scale gaps: JSON-body-only `.api` inference, one
+topology/baseline/case set per run, non-Kafka async surfaces, and no review UI.
 
 
 ## Evidence (the state BEFORE the two fixes, kept as the audit trail)
@@ -634,43 +635,38 @@ baselines and per-scenario case sets that can be selected and composed.
 |---|---|---|
 | Noise measurement (run N times against the original, diff) | **yes, method** | the process is general; the field list is per-system |
 | Value-masked key-preserving canonicalisation | **yes, code** | no system-specific knowledge |
-| Three-surface signal model | **yes, design** | the surfaces are generic; capture is not |
+| Five-surface signal model | **yes, design** | the surfaces are generic; capture is declaration-driven |
 | Expected removals as declared, reported, non-hiding exemptions | **yes, code** | exact `(surface, key)` matching |
 | Baseline isolation check | **yes, code** | fingerprint from the case's own input |
 | Mutation harness (assert the mutation took effect and is on the path) | **yes, code** | topological assertion |
-| `.api` inference (fold samples → types → grouped decisions) | **yes, code** | transport-agnostic; only the ingestion adapters are demo-bound |
-| goctl round trip and byte-stable emission | **yes, code** | proven independently of the target |
-| The repartition gate itself | **no, not yet** | bound to one entry point, two transports |
+| HTTP and gRPC forwarding doubles with journal and mutation | **yes, code** | edge contracts are declared in the topology |
+| Topology as data: services, entry points, edges, state probes, consumers | **yes, code** | validated at startup; idle declared edges fail the recording |
+| Multi-entry-point `steps` cases and consumer offset deltas | **yes, code** | transport-agnostic case windows |
+| `.api` inference (fold samples → types → grouped decisions) | **yes, code** | covered for JSON bodies; ingestion adapters are demo-bound |
+| Traffic → `.proto` inference and goctl round trip | **yes, code** | proven independently of one chain |
+| The repartition gate itself | **yes, one topology per run** | proven on this chain; fleet composition is still open |
 
 ## The honest summary
 
 **What is proven:** the *method* works end to end, including the hardest part — a
-service merge verified without the gate knowing the systems were merged.
+service merge verified without the gate knowing the systems were merged — with responses,
+HTTP/gRPC edges, Kafka events, persisted state, consumer progress, and multi-entry cases.
 
-**What is missing to call it a fleet migration tool:**
+**What is missing for fleet-scale operation:**
 
-1. **gRPC edge observation** — double the gRPC dependencies, capture `(service, method,
-   args, reply)`. Without this, the most common migration defect is invisible.
-2. **A topology model** — declare services and edges as data, derive the gate's
-   expectations from it, and use it to localise failures.
-3. **Generic cases** — `{service, method, transport, payload}` instead of
-   `place_order`, so a case file can describe any system.
-4. **Multiple entry points per run** — a fleet is gated as several entry points sharing
-   one recording session.
-5. **Database and async observation** — most service splits move state; ignoring DB
-   final state misses the defect class that repartition creates most.
-
-Items 1 and 2 are the load-bearing ones. Items 3–5 follow from them.
+1. **Fleet packaging.** A run gates one topology, one baseline and one case set. A fleet
+   needs composable per-service baselines and selectable scenario sets across systems.
+2. **Broader `.api` inference.** The draft covers JSON bodies only: no query parameters,
+   path templates, status codes, headers or error responses.
+3. **More async surfaces.** Kafka produce and consumer-group progress are observed;
+   non-Kafka queues and scheduled jobs are not.
+4. **Review at scale.** `review.json` is a file, not an interactive UI for a large
+   inferred surface, and the inference remains structural rather than semantic.
+5. **Manual filler proofs.** `retry` and `loop` need the external `pi` filler and
+   `OPENCODE_GO_API_KEY`, so they remain manual workflow runs.
 
 ## Recommended next slice
 
-Do not build all five. Build **1 + 2 together on the existing chain**, because they
-reinforce each other and the chain already has the material:
-
-- replace `Chain` with a topology file (`services:` and `edges:` as data)
-- implement a gRPC double for `cart` and `currency`
-- assert that a changed gRPC argument is caught — that is the mutant which currently
-  cannot exist
-
-That turns "I proved a merge on one chain" into "I can gate an arbitrary service graph",
-which is the actual precondition for fleet migration.
+The single-chain proof is complete. The next slice should make the tool fleet-ready:
+compose multiple topologies/baselines/case sets into one run, broaden `.api` inference to
+the remaining HTTP contract surface, and add a review workflow for large inferred schemas.

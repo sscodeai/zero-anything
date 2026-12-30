@@ -27,7 +27,7 @@ import (
 // Signal is one observed piece of behaviour. Surface+Key identify which edge it
 // came from; Value is the canonical payload compared between runs.
 type Signal struct {
-	Surface string `json:"surface"` // response | downstream_http | kafka
+	Surface string `json:"surface"` // response | downstream_http | kafka | state | consumer
 	Key     string `json:"key"`
 	Value   string `json:"value"`
 }
