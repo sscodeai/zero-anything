@@ -19,6 +19,10 @@ Docker-backed proofs are documented in `README.md` (`make acceptance`,
 pinned target source first with `bash scripts/clone-demo.sh`. Unit tests in `make ci`
 must run without Docker; keep new pure logic testable on its own.
 
+`make retry` and `make loop` are manual filler proofs that require `pi` and
+`OPENCODE_GO_API_KEY`; see [docs/RELEASING.md](docs/RELEASING.md) for when they are
+part of the release checklist.
+
 ## Agent skills
 
 Project guidance for coding agents lives in `AGENTS.md` and

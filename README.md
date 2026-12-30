@@ -166,6 +166,10 @@ go install github.com/sscodeai/zero-anything/cmd/za-infer@latest
 Requires Go 1.26.12+. For `goctl` project generation, install it separately:
 `go install github.com/zeromicro/go-zero/tools/goctl@v1.11.0`.
 
+Releases are tagged `vMAJOR.MINOR.PATCH`; `@latest` resolves to the newest published
+release. See [docs/RELEASING.md](docs/RELEASING.md) for the version policy and release
+checklist.
+
 ## Use
 
 ```sh
